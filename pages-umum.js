@@ -3,8 +3,10 @@
 App.route(/^\/login$/, 'Masuk', '', (view) => {
   view.innerHTML = `
     <form class="card" style="max-width:420px;margin:8vh auto">
-      <div style="font-size:3rem;text-align:center">${icon('building-fill-gear', 'blue')}</div>
-      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
+      <div style="text-align:center;margin-bottom:12px">
+        <img src="Logo-DRMS.png" alt="Logo DRMS" style="width:clamp(72px, 22vw, 110px);max-width:100%;height:auto;object-fit:contain;display:inline-block">
+      </div>
+      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Daily Report Management System</h1>
       ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
       <div data-error></div>
       ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
@@ -33,7 +35,7 @@ App.route(/^\/login$/, 'Masuk', '', (view) => {
 async function showHelpdesk(box) {
   let info;
   try { info = await api('public.info'); } catch { return; } // teks bawaan tetap tampil
-  const text = encodeURIComponent('Halo Admin, saya butuh bantuan masuk ke aplikasi Laporan Harian Proyek.');
+  const text = encodeURIComponent('Halo Admin, saya butuh bantuan masuk ke aplikasi Daily Report Management System.');
   box.innerHTML = `${esc(info.pesan_helpdesk)}${/^\d+$/.test(info.wa_admin)
     ? ` <a class="wa" href="https://wa.me/${info.wa_admin}?text=${text}" target="_blank" rel="noopener" aria-label="Hubungi admin lewat WhatsApp">${icon('whatsapp')}</a>` : ''}`;
 }
