@@ -3,8 +3,10 @@
 App.route(/^\/login$/, 'Masuk', '', (view) => {
   view.innerHTML = `
     <form class="card" style="max-width:420px;margin:8vh auto">
-      <div style="font-size:3rem;text-align:center" aria-hidden="true">🏗️</div>
-      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
+      <div style="text-align:center;margin-bottom:12px">
+        <img src="Logo-DRMS.png" alt="Logo DRMS" style="width:clamp(72px, 22vw, 110px);max-width:100%;height:auto;object-fit:contain;display:inline-block">
+      </div>
+      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Daily Report Management System</h1>
       ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
       <div data-error></div>
       ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
@@ -26,6 +28,34 @@ App.route(/^\/login$/, 'Masuk', '', (view) => {
     location.hash = '#/beranda';
   });
 });
+// // Login, Beranda, Data Master, User, Profil, Lainnya.
+
+// App.route(/^\/login$/, 'Masuk', '', (view) => {
+//   view.innerHTML = `
+//     <form class="card" style="max-width:420px;margin:8vh auto">
+//       <div style="font-size:3rem;text-align:center" aria-hidden="true">🏗️</div>
+//       <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
+//       ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
+//       <div data-error></div>
+//       ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
+//       <div class="field"><label for="f-password">Password</label>
+//         <div class="password"><input id="f-password" name="password" type="password" autocomplete="current-password">
+//           <button type="button" class="icon-btn" data-eye aria-label="Tampilkan password" aria-pressed="false">👁</button></div></div>
+//       <button type="submit" class="btn block">Masuk</button>
+//       <p class="muted" style="text-align:center">Lupa password? Hubungi Superadmin.</p>
+//     </form>`;
+//   App.notice = '';
+//   const form = $('form', view);
+//   $('[data-eye]', form).addEventListener('click', (e) => {
+//     const show = form.password.type === 'password';
+//     form.password.type = show ? 'text' : 'password';
+//     e.currentTarget.setAttribute('aria-pressed', show);
+//   });
+//   bindForm(form, async () => {
+//     store.session = await api('auth.login', { username: form.username.value, password: form.password.value });
+//     location.hash = '#/beranda';
+//   });
+// });
 
 const progressBar = (p) => `<div class="bar" aria-hidden="true"><i style="width:${Number(p)}%"></i></div>`;
 
