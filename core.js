@@ -1,0 +1,226 @@
+// Inti aplikasi: API, sesi, router, format, dan komponen bersama.
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const fmtDate = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]} ${BULAN[m[2] - 1]} ${m[1]}` : '—';
+};
+const fmtNum = (n) => Number(n || 0).toFixed(2).replace('.', ',');
+const parseNum = (s) => {
+  const t = String(s ?? '').trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
+
+const store = {
+  get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
+  set session(v) { v ? sessionStorage.setItem('sesi', JSON.stringify(v)) : sessionStorage.removeItem('sesi'); }
+};
+const role = () => store.session?.user.role;
+const isSA = () => role() === 'Superadmin';
+const canEdit = () => isSA() || role() === 'Manajer Proyek';
+
+async function api(action, payload = {}) {
+  let body;
+  try {
+    const res = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // hindari preflight CORS
+      body: JSON.stringify({ action, token: store.session?.token, payload })
+    });
+    body = await res.json();
+  } catch {
+    throw new Error(navigator.onLine ? 'Terjadi gangguan di server. Coba lagi beberapa saat.' : 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.');
+  }
+  if (body.ok) return body.data;
+  const err = Object.assign(new Error(body.error.message), body.error);
+  if (err.code === 'UNAUTHORIZED') {
+    store.session = null;
+    App.notice = err.message;
+    location.hash = '#/login';
+  }
+  throw err;
+}
+
+let toastTimer;
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+}
+
+// Bottom sheet untuk konfirmasi.
+function confirmSheet(title, message, okLabel = 'Ya, hapus') {
+  const dlg = $('#sheet');
+  dlg.innerHTML = `<h3>${esc(title)}</h3><p>${esc(message)}</p>
+    <form method="dialog" class="actions"><button class="btn alt" value="no">Batal</button><button class="btn danger" value="yes">${esc(okLabel)}</button></form>`;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((done) => dlg.addEventListener('close', () => done(dlg.returnValue === 'yes'), { once: true }));
+}
+
+const skeleton = () => '<div class="skeleton"></div>'.repeat(3);
+const errorBox = (msg) => `<div class="error-box" role="alert">⚠️ ${esc(msg)}</div>`;
+
+function field(name, label, value = '', { type = 'text', attrs = '', hint = '' } = {}) {
+  const control = type === 'textarea'
+    ? `<textarea id="f-${name}" name="${name}" ${attrs}>${esc(value)}</textarea>`
+    : `<input id="f-${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
+  return `<div class="field"><label for="f-${name}">${esc(label)}</label>${control}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;
+}
+
+// Tampilkan tanggal "03 November 2026" di bawah setiap date picker (BR-10).
+function bindDates(root) {
+  $$('input[type="date"]', root).forEach((input) => {
+    if (input.dataset.bound) return;
+    input.dataset.bound = '1';
+    const out = document.createElement('div');
+    out.className = 'hint';
+    input.after(out);
+    const show = () => { out.textContent = input.value ? fmtDate(input.value) : ''; };
+    input.addEventListener('input', show);
+    show();
+  });
+}
+
+// Pasang submit: tombol loading, pesan error, dan fokus ke field bermasalah.
+function bindForm(form, submit) {
+  const box = $('[data-error]', form);
+  form.noValidate = true;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button[type="submit"]', form);
+    if (btn.disabled) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Memproses…';
+    box.innerHTML = '';
+    $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+    try {
+      await submit();
+    } catch (err) {
+      box.innerHTML = errorBox(err.message);
+      const bad = err.field && form.querySelector(`[name="${CSS.escape(err.field)}"]`);
+      if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); }
+      else box.scrollIntoView({ block: 'center' });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+}
+
+// Daftar standar: cari, pagination server (5/10/25/50/100), empty state.
+function listView(view, { action, placeholder, card, empty, addHref, addLabel, onClick }) {
+  const state = { q: '', page: 1, pageSize: 10 };
+  view.innerHTML = `
+    <input class="search" type="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
+    <div data-list></div>
+    ${addHref ? `<div class="sticky"><div><a class="btn block" href="${addHref}">＋ ${esc(addLabel)}</a></div></div>` : ''}`;
+  const list = $('[data-list]', view);
+  let rows = [];
+  let seq = 0;
+
+  async function load() {
+    const mine = ++seq;
+    list.innerHTML = skeleton();
+    try {
+      const data = await api(action, state);
+      if (mine !== seq || !list.isConnected) return;
+      rows = data.rows;
+      state.page = data.page;
+      if (!data.total) {
+        list.innerHTML = state.q
+          ? `<div class="card empty"><strong>Tidak ada hasil untuk "${esc(state.q)}".</strong><p>Coba kata lain atau hapus filter.</p></div>`
+          : `<div class="card empty"><strong>${esc(empty[0])}</strong><p>${esc(empty[1])}</p></div>`;
+        return;
+      }
+      const from = (data.page - 1) * data.pageSize + 1;
+      list.innerHTML = rows.map(card).join('') + `
+        <div class="pager">
+          <label class="muted">Baris per halaman
+            <select data-size>${[5, 10, 25, 50, 100].map((n) => `<option ${n === state.pageSize ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          </label>
+          <span class="muted">Menampilkan ${from}–${from + rows.length - 1} dari ${data.total}</span>
+          <div class="row">
+            <button type="button" class="btn alt" data-prev ${data.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
+            <button type="button" class="btn alt" data-next ${from + rows.length - 1 >= data.total ? 'disabled' : ''}>Berikutnya</button>
+          </div>
+        </div>`;
+    } catch (err) {
+      if (mine === seq) list.innerHTML = errorBox(err.message) + '<button type="button" class="btn alt" data-retry>Coba lagi</button>';
+    }
+  }
+
+  let timer;
+  $('.search', view).addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 400);
+  });
+  list.addEventListener('change', (e) => {
+    if (e.target.matches('[data-size]')) { state.pageSize = Number(e.target.value); state.page = 1; load(); }
+  });
+  list.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.matches('[data-prev]')) { state.page--; load(); }
+    else if (btn.matches('[data-next]')) { state.page++; load(); }
+    else if (btn.matches('[data-retry]')) load();
+    else if (onClick) onClick(btn, rows.find((r) => String(r.id ?? r.id_user) === btn.dataset.id), load);
+  });
+  load();
+  return load;
+}
+
+const App = {
+  routes: [],
+  notice: '',
+  navCount: 0,
+  // pattern: RegExp terhadap hash; render(view, ...cocokan)
+  route(pattern, title, nav, render, opts = {}) { this.routes.push({ pattern, title, nav, render, ...opts }); },
+
+  async render() {
+    const path = location.hash.slice(1) || '/beranda';
+    const logged = !!store.session;
+    if (!logged && path !== '/login') { location.replace('#/login'); return; }
+    if (logged && path === '/login') { location.replace('#/beranda'); return; }
+
+    let match;
+    const route = this.routes.find((r) => (match = r.pattern.exec(path)));
+    if (!route || (route.guard && !route.guard())) { location.replace('#/beranda'); return; }
+
+    if ($('#sheet').open) $('#sheet').close();
+    const bare = path === '/login';
+    $('#appbar').hidden = bare;
+    $('#nav').hidden = bare;
+    $('#title').textContent = route.title;
+    $('#back').hidden = path === '/beranda';
+    $$('[data-nav]').forEach((a) => a.toggleAttribute('aria-current', false));
+    $(`[data-nav="${route.nav}"]`)?.setAttribute('aria-current', 'page');
+    document.title = `${route.title} · Laporan Harian Proyek`;
+
+    // Elemen baru tiap halaman agar listener lama tidak menumpuk.
+    const old = $('#view');
+    const view = old.cloneNode(false);
+    view.removeAttribute('style');
+    old.replaceWith(view);
+    window.scrollTo(0, 0);
+    if (!bare) $('#title').focus({ preventScroll: true });
+    try {
+      await route.render(view, ...match.slice(1));
+    } catch (err) {
+      view.innerHTML = errorBox(err.message);
+    }
+  },
+
+  start() {
+    window.addEventListener('hashchange', () => { this.navCount++; this.render(); });
+    $('#back').addEventListener('click', () => (this.navCount ? history.back() : (location.hash = '#/beranda')));
+    $('#nav-report').addEventListener('click', () => toast('Laporan Harian hadir di Fase 2.'));
+    this.render();
+  }
+};

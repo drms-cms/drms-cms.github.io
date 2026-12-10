@@ -1,0 +1,191 @@
+// Login, Beranda, Data Master, User, Profil, Lainnya.
+
+App.route(/^\/login$/, 'Masuk', '', (view) => {
+  view.innerHTML = `
+    <form class="card" style="max-width:420px;margin:8vh auto">
+      <div style="font-size:3rem;text-align:center" aria-hidden="true">🏗️</div>
+      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
+      ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
+      <div data-error></div>
+      ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
+      <div class="field"><label for="f-password">Password</label>
+        <div class="password"><input id="f-password" name="password" type="password" autocomplete="current-password">
+          <button type="button" class="icon-btn" data-eye aria-label="Tampilkan password" aria-pressed="false">👁</button></div></div>
+      <button type="submit" class="btn block">Masuk</button>
+      <p class="muted" style="text-align:center">Lupa password? Hubungi Superadmin.</p>
+    </form>`;
+  App.notice = '';
+  const form = $('form', view);
+  $('[data-eye]', form).addEventListener('click', (e) => {
+    const show = form.password.type === 'password';
+    form.password.type = show ? 'text' : 'password';
+    e.currentTarget.setAttribute('aria-pressed', show);
+  });
+  bindForm(form, async () => {
+    store.session = await api('auth.login', { username: form.username.value, password: form.password.value });
+    location.hash = '#/beranda';
+  });
+});
+
+const progressBar = (p) => `<div class="bar" aria-hidden="true"><i style="width:${Number(p)}%"></i></div>`;
+
+App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
+  view.innerHTML = skeleton();
+  const data = await api('dashboard.summary');
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(new Date()));
+  const greet = hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam';
+  view.innerHTML = `
+    <div class="card"><h3>Selamat ${greet}, ${esc(store.session.user.nama_lengkap)}</h3><div class="muted">${fmtDate(data.tanggal)}</div></div>
+    <div class="stats">
+      <div class="card"><strong>${data.proyek_aktif}</strong><span class="muted">Proyek aktif</span></div>
+      <div class="card"><strong>—</strong><span class="muted">Laporan hari ini</span></div>
+      <div class="card"><strong>—</strong><span class="muted">Proyek terlambat</span></div>
+    </div>
+    <button type="button" class="btn block" disabled>＋ Buat Laporan Harian</button>
+    <div class="hint">Laporan harian, status hari ini, dan keterlambatan hadir di Fase 2.</div>
+    <h2>Proyek terakhir</h2>
+    ${data.terbaru.length ? data.terbaru.map((p) => `
+      <a class="card" href="#/perencanaan/${encodeURIComponent(p.id)}">
+        <h3>${esc(p.judul_proyek)}</h3><div class="muted">${esc(p.nama_instansi)}</div>
+        ${progressBar(p.progres_rencana)}<div class="muted">Target rencana hari ini ${fmtNum(p.progres_rencana)}%</div>
+      </a>`).join('') : '<div class="card empty"><strong>Belum ada perencanaan.</strong><p>Proyek yang dibuat akan tampil di sini.</p></div>'}`;
+});
+
+const MASTERS = {
+  satuan: { title: 'Satuan', label: 'Nama satuan', contoh: 'Orang, Unit, m², Zak', max: 30 },
+  alatkerja: { title: 'Alat Kerja', label: 'Nama alat kerja', contoh: 'Molen, Scaffolding, Genset', max: 80 },
+  jenispersonel: { title: 'Jenis Personel', label: 'Nama jenis personel', contoh: 'Mandor, Tukang, Kenek, Operator', max: 60 }
+};
+
+App.route(/^\/data$/, 'Data', 'data', (view) => {
+  const link = (href, text) => `<a class="card" href="${href}">${esc(text)}<span aria-hidden="true">›</span></a>`;
+  view.innerHTML = `<div class="menu">
+    <h2>Proyek</h2>${link('#/dokumen', 'Nomor Dokumen')}
+    <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => link(`#/master/${k}`, m.title)).join('')}</div>`;
+});
+
+for (const [key, m] of Object.entries(MASTERS)) {
+  App.route(new RegExp(`^/master/${key}$`), m.title, 'data', (view) => {
+    view.innerHTML = '<div data-editor></div><div data-body></div>';
+    const editor = $('[data-editor]', view);
+    let reload;
+
+    function edit(row) {
+      editor.innerHTML = `<form class="card">
+        <h3>${row ? 'Ubah' : 'Tambah'} ${esc(m.title)}</h3><div data-error></div>
+        ${field('nama', m.label, row?.nama, { attrs: `maxlength="${m.max}"` })}
+        ${row ? field('kode', 'ID', row.id, { attrs: 'readonly' }) : '<p class="hint">ID dibuat otomatis oleh sistem.</p>'}
+        <div class="actions"><button type="submit" class="btn">Simpan</button><button type="button" class="btn alt" data-cancel>Batal</button></div></form>`;
+      const form = $('form', editor);
+      $('[data-cancel]', form).addEventListener('click', () => { editor.innerHTML = ''; });
+      bindForm(form, async () => {
+        await api(`${key}.save`, { id: row?.id, nama: form.nama.value });
+        editor.innerHTML = '';
+        toast(`${m.title} disimpan.`);
+        reload();
+      });
+      form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      form.nama.focus({ preventScroll: true });
+    }
+
+    const body = $('[data-body]', view);
+    reload = listView(body, {
+      action: `${key}.list`,
+      placeholder: `Cari ${m.title.toLowerCase()}…`,
+      empty: [`Belum ada ${m.title.toLowerCase()}.`, `Contoh: ${m.contoh}.`],
+      card: (r) => `<div class="card"><div class="row"><div><h3>${esc(r.nama)}</h3><div class="muted">${esc(r.id)}</div></div>
+        ${isSA() ? `<div class="row"><button type="button" class="btn alt" data-act="edit" data-id="${esc(r.id)}">Ubah</button>
+          <button type="button" class="btn alt danger" data-act="del" data-id="${esc(r.id)}">Hapus</button></div>` : ''}</div></div>`,
+      onClick: async (btn, row, load) => {
+        if (btn.dataset.act === 'edit') edit(row);
+        if (btn.dataset.act === 'del' && await confirmSheet(`Hapus ${row.nama}?`, 'Tindakan ini tidak bisa dibatalkan.')) {
+          try { await api(`${key}.delete`, { id: row.id }); toast('Data dihapus.'); load(); }
+          catch (err) { toast(err.message); }
+        }
+      }
+    });
+    if (isSA()) {
+      body.insertAdjacentHTML('beforeend', `<div class="sticky"><div><button type="button" class="btn block">＋ Tambah ${esc(m.title)}</button></div></div>`);
+      $('.sticky button', body).addEventListener('click', () => edit(null));
+    }
+  });
+}
+
+App.route(/^\/user$/, 'Manajemen User', 'lainnya', (view) => {
+  listView(view, {
+    action: 'user.list',
+    placeholder: 'Cari nama atau username…',
+    empty: ['Belum ada user.', 'Tambahkan akun untuk tim Anda.'],
+    addHref: '#/user/baru',
+    addLabel: 'Tambah User',
+    card: (u) => `<div class="card"><h3>${esc(u.nama_lengkap)}</h3>
+      <div class="muted">${esc(u.username)} · ${esc(u.role)}${u.jabatan ? ' · ' + esc(u.jabatan) : ''}</div>
+      <div class="muted">${u.aktif ? '✅ Aktif' : '⛔ Nonaktif'}</div>
+      <div class="actions"><button type="button" class="btn alt" data-act="edit" data-id="${esc(u.id_user)}">Ubah</button>
+      ${u.id_user !== store.session.user.id_user ? `<button type="button" class="btn alt danger" data-act="del" data-id="${esc(u.id_user)}">Hapus</button>` : ''}</div></div>`,
+    onClick: async (btn, u, load) => {
+      if (btn.dataset.act === 'edit') { App.editingUser = u; location.hash = `#/user/${u.id_user}`; }
+      if (btn.dataset.act === 'del' && await confirmSheet(`Hapus user ${u.nama_lengkap}?`, 'User yang punya riwayat akan dinonaktifkan, bukan dihapus.')) {
+        try { toast((await api('user.delete', { id: u.id_user })).message); load(); }
+        catch (err) { toast(err.message); }
+      }
+    }
+  });
+}, { guard: isSA });
+
+App.route(/^\/user\/([\w-]+)$/, 'Form User', 'lainnya', (view, id) => {
+  const u = id === 'baru' ? null : App.editingUser;
+  if (id !== 'baru' && u?.id_user !== id) { location.replace('#/user'); return; }
+  view.innerHTML = `<form class="card"><div data-error></div>
+    ${field('nama_lengkap', 'Nama lengkap', u?.nama_lengkap)}
+    ${field('jabatan', 'Jabatan', u?.jabatan)}
+    <div class="field"><label for="f-role">Role</label><select id="f-role" name="role">
+      ${['Pengguna', 'Superadmin', 'Manajer Proyek'].map((r) => `<option ${u?.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+    ${field('username', 'Username', u?.username, { attrs: 'autocapitalize="none" autocomplete="off"' })}
+    ${field('password', 'Password', '', { type: 'password', attrs: 'autocomplete="new-password"', hint: u ? 'Kosongkan bila tidak diubah.' : 'Minimal 8 karakter.' })}
+    <div class="field"><label class="row" style="justify-content:flex-start;min-height:44px"><input type="checkbox" name="aktif" ${!u || u.aktif ? 'checked' : ''}> Aktif</label></div>
+    <button type="submit" class="btn block">Simpan</button></form>`;
+  const f = $('form', view);
+  bindForm(f, async () => {
+    const saved = await api('user.save', {
+      id_user: u?.id_user, nama_lengkap: f.nama_lengkap.value, jabatan: f.jabatan.value, role: f.role.value,
+      username: f.username.value, password: f.password.value, aktif: f.aktif.checked
+    });
+    if (saved.id_user === store.session.user.id_user) store.session = { ...store.session, user: saved };
+    toast('User disimpan.');
+    location.hash = '#/user';
+  });
+}, { guard: isSA });
+
+App.route(/^\/profil$/, 'Profil Perusahaan', 'lainnya', async (view) => {
+  view.innerHTML = skeleton();
+  const p = await api('profil.get');
+  const ro = isSA() ? '' : 'readonly';
+  view.innerHTML = `<form class="card"><div data-error></div>
+    ${field('nama_pt', 'Nama PT', p.nama_pt, { attrs: ro })}
+    ${field('alamat_pt', 'Alamat PT', p.alamat_pt, { type: 'textarea', attrs: ro })}
+    ${field('nama_penandatangan_default', 'Nama penandatangan', p.nama_penandatangan_default, { attrs: ro })}
+    ${field('jabatan_penandatangan_default', 'Jabatan penandatangan', p.jabatan_penandatangan_default, { attrs: ro })}
+    ${isSA() ? '<button type="submit" class="btn block">Simpan</button>' : ''}</form>`;
+  if (!isSA()) return;
+  const f = $('form', view);
+  bindForm(f, async () => {
+    await api('profil.save', Object.fromEntries(new FormData(f)));
+    toast('Profil disimpan.');
+  });
+});
+
+App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
+  const u = store.session.user;
+  view.innerHTML = `<div class="menu">
+    <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
+    <a class="card" href="#/profil">Profil Perusahaan<span aria-hidden="true">›</span></a>
+    ${isSA() ? '<a class="card" href="#/user">Manajemen User<span aria-hidden="true">›</span></a>' : ''}
+    <button type="button" class="btn alt danger block" data-logout>Keluar</button></div>`;
+  $('[data-logout]', view).addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
+    store.session = null;
+    location.hash = '#/login';
+  });
+});

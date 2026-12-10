@@ -1,236 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-<base target="_top">
-<meta charset="utf-8">
-<title>Laporan Harian Proyek</title>
-<style>
-:root{--bg:#f2f4f6;--panel:#fff;--ink:#1c2733;--muted:#5d6b78;--line:#d9dfe5;--accent:#1d5f8f;--accent-ink:#fff;--danger:#b3261e}
-*{box-sizing:border-box}
-body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-button,input,select{font:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 14px;border-radius:6px}
-button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-button.danger{color:var(--danger)}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
-label{display:block;font-weight:600;margin:12px 0 4px}
-.hide{display:none!important}
-#login{min-height:100vh;display:grid;place-items:center;padding:16px}
-#login form{background:var(--panel);padding:28px;border-radius:10px;border:1px solid var(--line);width:100%;max-width:360px}
-#login h1{font-size:20px;margin:0 0 4px}
-#app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-nav{background:#17222d;color:#dfe6ec;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
-nav .brand{font-weight:700;font-size:16px;padding:4px 10px 14px;color:#fff}
-nav button{background:none;border:0;color:inherit;text-align:left;border-radius:6px;padding:9px 10px;width:100%}
-nav button:hover{background:#243342}
-nav button.on{background:var(--accent);color:#fff}
-nav .who{margin-top:auto;font-size:13px;padding:10px;color:#9fb0bf}
-main{padding:24px;min-width:0}
-.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.bar h2{margin:0 auto 0 0;font-size:20px}
-.bar input{max-width:260px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
-th{background:#eaeef2;font-weight:600;white-space:nowrap}
-td.act{white-space:nowrap;width:1%}
-td.act button{padding:4px 10px;margin-left:4px}
-.empty{padding:28px;text-align:center;color:var(--muted)}
-.pager{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;color:var(--muted)}
-.pager select{width:auto;padding:5px 8px}
-.pager .ctl{display:flex;gap:8px;align-items:center}
-#modal{position:fixed;inset:0;background:rgba(15,25,35,.5);display:grid;place-items:center;padding:16px;z-index:5}
-#modal form{background:var(--panel);border-radius:10px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto}
-#modal h3{margin:0 0 4px}
-.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
-.hint{font-size:13px;color:var(--muted);margin-top:3px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#17222d;color:#fff;padding:10px 18px;border-radius:8px;z-index:9}
-#toast.err{background:var(--danger)}
-@media(max-width:760px){#app{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap;align-items:center}nav .who{margin:0 0 0 auto}main{padding:14px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563EB">
+  <title>Laporan Harian Proyek</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
+  <header id="appbar" class="appbar" hidden>
+    <button type="button" id="back" class="icon-btn" aria-label="Kembali">←</button>
+    <h1 id="title" tabindex="-1">Beranda</h1>
+  </header>
+  <main id="view"></main>
+  <nav id="nav" class="nav" aria-label="Menu utama" hidden>
+    <a href="#/beranda" data-nav="beranda"><span aria-hidden="true">🏠</span>Beranda</a>
+    <a href="#/perencanaan" data-nav="perencanaan"><span aria-hidden="true">📋</span>Perencanaan</a>
+    <button type="button" id="nav-report" class="nav-main"><span aria-hidden="true">＋</span>Laporan</button>
+    <a href="#/data" data-nav="data"><span aria-hidden="true">🗂️</span>Data</a>
+    <a href="#/lainnya" data-nav="lainnya"><span aria-hidden="true">☰</span>Lainnya</a>
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="sheet" class="sheet"></dialog>
 
-<section id="login">
-  <form id="loginForm">
-    <h1>Laporan Harian Proyek</h1>
-    <div class="hint">Masuk untuk melanjutkan.</div>
-    <label for="lu">Username</label><input id="lu" autocomplete="username" required>
-    <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
-    <div class="foot"><button class="primary" id="lbtn">Masuk</button></div>
-  </form>
-</section>
-
-<div id="app" class="hide">
-  <nav id="nav"></nav>
-  <main>
-    <div class="bar">
-      <h2 id="title"></h2>
-      <input id="q" type="search" placeholder="Cari..." aria-label="Cari">
-      <button class="primary" id="add"></button>
-    </div>
-    <div class="card"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table><div id="empty" class="empty hide"></div></div>
-    <div class="pager">
-      <span id="info"></span>
-      <span class="ctl">
-        <label for="size" style="margin:0;font-weight:400">Baris per halaman</label>
-        <select id="size"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select>
-        <button id="prev">Sebelumnya</button><button id="next">Selanjutnya</button>
-      </span>
-    </div>
-  </main>
-</div>
-
-<div id="modal" class="hide"><form id="form"></form></div>
-<div id="toast" class="hide" role="status"></div>
-
-<script>
-// Konfigurasi menu: tambah menu baru cukup menambah entri di sini.
-const NAME = {k:'nama', l:'Nama', req:1};
-const MENUS = {
-  satuan:        {title:'Manajemen Satuan',          noun:'Satuan',         fields:[{k:'nama', l:'Nama satuan', req:1}]},
-  alat_kerja:    {title:'Manajemen Alat Kerja',      noun:'Alat Kerja',     fields:[{k:'nama', l:'Nama alat kerja', req:1}]},
-  jenis_personel:{title:'Manajemen Jenis Personel',  noun:'Jenis Personel', fields:[{k:'nama', l:'Nama jenis personel', req:1}]},
-  users:         {title:'Manajemen User',            noun:'User', admin:1, fields:[
-    {k:'nama_lengkap', l:'Nama lengkap', req:1},
-    {k:'jabatan', l:'Jabatan'},
-    {k:'username', l:'Username', req:1},
-    {k:'password', l:'Password', type:'password', noTable:1, newOnly:1},
-    {k:'role', l:'Role', type:'select', opts:['Superadmin','Manajer Proyek'], req:1},
-    {k:'nama_pt', l:'Nama PT', hint:'Dipakai di bagian tanda tangan Kelengkapan Proyek.'}
-  ]}
-};
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const call = (fn, ...a) => new Promise((ok, no) =>
-  google.script.run.withSuccessHandler(ok).withFailureHandler(e => no(new Error(e.message || e)))[fn](...a));
-
-let token = null, user = null, cur = null, st = {q:'', page:1, size:10, total:0, rows:[]}, tm, qt;
-
-function toast(msg, err) {
-  const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : '';
-  clearTimeout(tm); tm = setTimeout(() => t.classList.add('hide'), 3200);
-}
-async function guard(fn) {
-  try { return await fn(); }
-  catch (e) {
-    toast(e.message, true);
-    if (/Sesi berakhir/.test(e.message)) logoutUI();
-  }
-}
-const api = (entity, op, p) => call('api', token, entity, op, p);
-
-// ---- Login ----
-$('loginForm').onsubmit = async e => {
-  e.preventDefault(); $('lbtn').disabled = true;
-  try {
-    const r = await call('login', $('lu').value, $('lp').value);
-    token = r.token; user = r.user; $('lp').value = '';
-    $('login').classList.add('hide'); $('app').classList.remove('hide');
-    buildNav();
-  } catch (err) { toast(err.message, true); }
-  $('lbtn').disabled = false;
-};
-function logoutUI() {
-  if (token) call('logout', token).catch(() => {});
-  token = user = cur = null;
-  $('app').classList.add('hide'); $('login').classList.remove('hide');
-}
-
-// ---- Navigasi ----
-function buildNav() {
-  const keys = Object.keys(MENUS).filter(k => !MENUS[k].admin || user.role === 'Superadmin');
-  $('nav').innerHTML = '<div class="brand">Laporan Harian</div>' +
-    keys.map(k => `<button data-k="${k}">${esc(MENUS[k].title)}</button>`).join('') +
-    `<div class="who">${esc(user.nama_lengkap)}<br>${esc(user.role)}<br><button id="out">Keluar</button></div>`;
-  $('nav').querySelectorAll('[data-k]').forEach(b => b.onclick = () => open(b.dataset.k));
-  $('out').onclick = logoutUI;
-  open(keys[0]);
-}
-function open(k) {
-  cur = k; st = {q:'', page:1, size:+$('size').value, total:0, rows:[]};
-  $('q').value = '';
-  $('nav').querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  const m = MENUS[k], canEdit = user.role === 'Superadmin';
-  $('title').textContent = m.title;
-  $('add').textContent = 'Tambah ' + m.noun;
-  $('add').classList.toggle('hide', !canEdit);
-  $('thead').innerHTML = '<tr>' + cols(m).map(f => `<th>${esc(f.l)}</th>`).join('') + (canEdit ? '<th></th>' : '') + '</tr>';
-  load();
-}
-const cols = m => m.fields.filter(f => !f.noTable);
-
-// ---- Daftar ----
-async function load() {
-  const k = cur;
-  const r = await guard(() => api(k, 'list', {q:st.q, page:st.page, size:st.size}));
-  if (!r || k !== cur) return;
-  st.rows = r.rows; st.total = r.total;
-  const m = MENUS[k], canEdit = user.role === 'Superadmin', c = cols(m);
-  $('tbody').innerHTML = r.rows.map(row =>
-    '<tr>' + c.map(f => `<td>${esc(row[f.k])}</td>`).join('') +
-    (canEdit ? `<td class="act"><button data-e="${esc(row.id)}">Edit</button><button class="danger" data-d="${esc(row.id)}">Hapus</button></td>` : '') +
-    '</tr>').join('');
-  const none = r.rows.length === 0;
-  $('empty').classList.toggle('hide', !none);
-  $('empty').textContent = st.q ? 'Tidak ada hasil untuk "' + st.q + '".' : 'Belum ada data. Klik "Tambah ' + m.noun + '" untuk mulai.';
-  const a = none ? 0 : (st.page - 1) * st.size + 1, b = (st.page - 1) * st.size + r.rows.length;
-  $('info').textContent = `Menampilkan ${a}–${b} dari ${st.total}`;
-  $('prev').disabled = st.page <= 1;
-  $('next').disabled = st.page * st.size >= st.total;
-}
-$('tbody').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.e) form(st.rows.find(r => r.id === b.dataset.e));
-  if (b.dataset.d) remove(b.dataset.d);
-};
-$('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { st.q = $('q').value; st.page = 1; load(); }, 300); };
-$('size').onchange = () => { st.size = +$('size').value; st.page = 1; load(); };
-$('prev').onclick = () => { st.page--; load(); };
-$('next').onclick = () => { st.page++; load(); };
-$('add').onclick = () => form(null);
-
-// ---- Form tambah/edit ----
-function form(row) {
-  const m = MENUS[cur], f = $('form');
-  f.innerHTML = `<h3>${row ? 'Edit' : 'Tambah'} ${esc(m.noun)}</h3>` + m.fields.map(x => {
-    const v = row && x.type !== 'password' ? row[x.k] : '';
-    const id = 'f_' + x.k;
-    const req = x.req || (x.newOnly && !row) ? 'required' : '';
-    const input = x.type === 'select'
-      ? `<select id="${id}" ${req}>${x.opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-      : `<input id="${id}" type="${x.type || 'text'}" value="${esc(v)}" ${req} ${x.type === 'password' ? 'autocomplete="new-password"' : ''}>`;
-    const hint = x.type === 'password' && row ? 'Kosongkan jika tidak diubah.' : (x.hint || '');
-    return `<label for="${id}">${esc(x.l)}</label>${input}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}`;
-  }).join('') + '<div class="foot"><button type="button" id="cancel">Batal</button><button class="primary" id="save">Simpan</button></div>';
-  $('modal').classList.remove('hide');
-  f.querySelector('input,select').focus();
-  $('cancel').onclick = closeForm;
-  f.onsubmit = async e => {
-    e.preventDefault(); $('save').disabled = true;
-    const data = row ? {id: row.id} : {};
-    m.fields.forEach(x => { const v = $('f_' + x.k).value; if (!(x.type === 'password' && !v)) data[x.k] = v; });
-    const ok = await guard(() => api(cur, 'save', {data}));
-    $('save').disabled = false;
-    if (ok) { closeForm(); toast('Data tersimpan.'); load(); }
-  };
-}
-function closeForm() { $('modal').classList.add('hide'); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeForm(); });
-
-async function remove(id) {
-  if (!confirm('Hapus data ini? Tindakan ini tidak dapat dibatalkan.')) return;
-  const ok = await guard(() => api(cur, 'remove', {id}));
-  if (ok) {
-    toast('Data dihapus.');
-    if (st.rows.length === 1 && st.page > 1) st.page--;
-    load();
-  }
-}
-</script>
+  <script src="config.js"></script>
+  <script src="core.js"></script>
+  <script src="pages-umum.js"></script>
+  <script src="pages-perencanaan.js"></script>
+  <script src="pages-dokumen.js"></script>
+  <script>App.start();</script>
 </body>
 </html>
