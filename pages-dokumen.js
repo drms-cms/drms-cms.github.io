@@ -3,7 +3,7 @@
 const projectLabel = (p) => `${p.judul_proyek} — ${p.nama_instansi} — ${fmtDate(p.tanggal_mulai_kerja)}`;
 
 // Combobox dengan pencarian di server; hasil dipilih ke input tersembunyi id_perencanaan.
-function projectPicker(root, selected) {
+function projectPicker(root, selected, onChange = () => {}) {
   root.innerHTML = `<div class="field"><label for="f-proyek">Proyek / Perencanaan</label>
     <input id="f-proyek" name="id_perencanaan" type="search" autocomplete="off" placeholder="Ketik nama proyek atau instansi…">
     <div class="options" data-options hidden></div><div data-chosen></div></div>`;
@@ -40,6 +40,7 @@ function projectPicker(root, selected) {
   input.addEventListener('input', () => {
     value = '';
     chosen.innerHTML = '';
+    onChange(null);
     clearTimeout(timer);
     timer = setTimeout(() => search(input.value.trim()), 350);
   });
@@ -51,6 +52,7 @@ function projectPicker(root, selected) {
     value = p.id;
     options.hidden = true;
     show(p);
+    onChange(p);
   });
   root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) options.hidden = true; });
   if (selected) show(selected);

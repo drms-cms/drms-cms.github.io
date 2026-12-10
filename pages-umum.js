@@ -38,16 +38,17 @@ App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
     <div class="card"><h3>Selamat ${greet}, ${esc(store.session.user.nama_lengkap)}</h3><div class="muted">${fmtDate(data.tanggal)}</div></div>
     <div class="stats">
       <div class="card"><strong>${data.proyek_aktif}</strong><span class="muted">Proyek aktif</span></div>
-      <div class="card"><strong>—</strong><span class="muted">Laporan hari ini</span></div>
-      <div class="card"><strong>—</strong><span class="muted">Proyek terlambat</span></div>
+      <div class="card"><strong>${data.proyek_aktif ? `${data.sudah_lapor}/${data.proyek_aktif}` : '—'}</strong><span class="muted">Laporan hari ini: ${!data.proyek_aktif ? '—' : data.sudah_lapor >= data.proyek_aktif ? '✅ sudah' : '⏳ belum'}</span></div>
+      <div class="card"><strong>${data.proyek_terlambat}</strong>${data.proyek_terlambat ? '<span class="badge bad">⚠️ Proyek terlambat</span>' : '<span class="muted">Proyek terlambat</span>'}</div>
     </div>
-    <button type="button" class="btn block" disabled>＋ Buat Laporan Harian</button>
-    <div class="hint">Laporan harian, status hari ini, dan keterlambatan hadir di Fase 2.</div>
+    <a class="btn block" href="#/laporan/baru">＋ Buat Laporan Harian</a>
+    <p style="text-align:center"><a href="#/laporan">Lihat semua laporan</a></p>
     <h2>Proyek terakhir</h2>
     ${data.terbaru.length ? data.terbaru.map((p) => `
       <a class="card" href="#/perencanaan/${encodeURIComponent(p.id)}">
         <h3>${esc(p.judul_proyek)}</h3><div class="muted">${esc(p.nama_instansi)}</div>
-        ${progressBar(p.progres_rencana)}<div class="muted">Target rencana hari ini ${fmtNum(p.progres_rencana)}%</div>
+        ${progressBar(p.progres_aktual)}<div class="muted">Aktual ${fmtNum(p.progres_aktual)}% · Target ${fmtNum(p.progres_rencana)}%</div>
+        ${p.terlambat ? '<span class="badge warn">⚠️ Terlambat</span>' : ''}
       </a>`).join('') : '<div class="card empty"><strong>Belum ada perencanaan.</strong><p>Proyek yang dibuat akan tampil di sini.</p></div>'}`;
 });
 
@@ -60,7 +61,7 @@ const MASTERS = {
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   const link = (href, text) => `<a class="card" href="${href}">${esc(text)}<span aria-hidden="true">›</span></a>`;
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${link('#/dokumen', 'Nomor Dokumen')}
+    <h2>Proyek</h2>${link('#/laporan', 'Laporan Harian')}${link('#/dokumen', 'Nomor Dokumen')}
     <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => link(`#/master/${k}`, m.title)).join('')}</div>`;
 });
 
@@ -157,6 +158,32 @@ App.route(/^\/user\/([\w-]+)$/, 'Form User', 'lainnya', (view, id) => {
   });
 }, { guard: isSA });
 
+// Logo dikecilkan maks 600 px; PNG agar latar transparan tetap, JPEG bila masih terlalu besar.
+async function resizeLogo(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error('File tidak dikenali sebagai gambar.'); });
+    const scale = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    let data = canvas.toDataURL('image/png');
+    if (data.length * 0.75 > 500 * 1024) {
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      data = canvas.toDataURL('image/jpeg', 0.85);
+    }
+    return data;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 App.route(/^\/profil$/, 'Profil Perusahaan', 'lainnya', async (view) => {
   view.innerHTML = skeleton();
   const p = await api('profil.get');
@@ -166,7 +193,29 @@ App.route(/^\/profil$/, 'Profil Perusahaan', 'lainnya', async (view) => {
     ${field('alamat_pt', 'Alamat PT', p.alamat_pt, { type: 'textarea', attrs: ro })}
     ${field('nama_penandatangan_default', 'Nama penandatangan', p.nama_penandatangan_default, { attrs: ro })}
     ${field('jabatan_penandatangan_default', 'Jabatan penandatangan', p.jabatan_penandatangan_default, { attrs: ro })}
-    ${isSA() ? '<button type="submit" class="btn block">Simpan</button>' : ''}</form>`;
+    ${isSA() ? '<button type="submit" class="btn block">Simpan</button>' : ''}</form>
+    <h2>Logo perusahaan</h2><div class="card"><div class="plan-logo" data-logo></div>
+      ${isSA() ? '<div class="actions"><label class="btn alt">Pilih logo<input type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" data-logo-file></label></div><div class="hint">Tampil di Tabel Perencanaan. Otomatis dikecilkan.</div>' : ''}
+      <div data-logo-error></div></div>`;
+  const showLogo = async () => {
+    const logo = await getLogo();
+    $('[data-logo]', view).innerHTML = logo.data ? `<img src="${logo.data}" alt="Logo perusahaan">` : '<span class="muted">Belum ada logo.</span>';
+  };
+  showLogo();
+  $('[data-logo-file]', view)?.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const box = $('[data-logo-error]', view);
+    box.innerHTML = '<div class="hint">Mengunggah logo…</div>';
+    try {
+      await api('profil.logo.upload', { base64: (await resizeLogo(file)).split(',')[1] });
+      logoCache = null;
+      box.innerHTML = '';
+      toast('Logo disimpan.');
+      await showLogo();
+    } catch (err) { box.innerHTML = errorBox(err.message); }
+  });
   if (!isSA()) return;
   const f = $('form', view);
   bindForm(f, async () => {
@@ -180,7 +229,7 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   view.innerHTML = `<div class="menu">
     <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
     <a class="card" href="#/profil">Profil Perusahaan<span aria-hidden="true">›</span></a>
-    ${isSA() ? '<a class="card" href="#/user">Manajemen User<span aria-hidden="true">›</span></a>' : ''}
+    ${isSA() ? '<a class="card" href="#/user">Manajemen User<span aria-hidden="true">›</span></a><a class="card" href="#/audit">Audit Log<span aria-hidden="true">›</span></a>' : ''}
     <button type="button" class="btn alt danger block" data-logout>Keluar</button></div>`;
   $('[data-logout]', view).addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
@@ -189,3 +238,29 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
     location.hash = '#/login';
   });
 });
+
+const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Nomor dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil' };
+const AKSI = { create: '➕ Tambah', update: '✏️ Ubah', delete: '🗑️ Hapus' };
+
+App.route(/^\/audit$/, 'Audit Log', 'lainnya', async (view) => {
+  view.innerHTML = skeleton();
+  const users = (await api('user.list', { pageSize: 100 })).rows;
+  if (!view.isConnected) return;
+  const filter = { entitas: '', id_user: '', tanggal_dari: '', tanggal_sampai: '' };
+  const select = (name, label, options) => `<div class="field"><label for="f-${name}">${label}</label><select id="f-${name}" name="${name}">
+    <option value="">Semua</option>${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>`;
+  const reload = listView(view, {
+    action: 'auditlog.list',
+    placeholder: 'Cari ringkasan atau ID…',
+    empty: ['Belum ada catatan.', 'Perubahan data akan tercatat di sini.'],
+    params: () => filter,
+    filters: `<div class="card"><div class="grid2">${select('entitas', 'Data', Object.entries(ENTITAS))}${select('id_user', 'User', users.map((u) => [u.id_user, u.nama_lengkap]))}
+      ${field('tanggal_dari', 'Dari', '', { type: 'date' })}${field('tanggal_sampai', 'Sampai', '', { type: 'date' })}</div></div>`,
+    card: (r) => `<div class="card"><div class="row"><strong>${AKSI[r.action] || esc(r.action)} · ${esc(ENTITAS[r.entitas] || r.entitas)}</strong></div>
+      <div>${esc(r.ringkasan)}</div><div class="muted">${fmtDate(r.waktu)} ${esc(r.waktu.slice(11, 16))} · ${esc(r.nama_user)}</div></div>`
+  });
+  bindDates(view);
+  $$('select, input[type=date]', view).forEach((el) => el.addEventListener('change', () => {
+    if (el.name) { filter[el.name] = el.value; reload(true); }
+  }));
+}, { guard: isSA });

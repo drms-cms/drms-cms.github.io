@@ -32,7 +32,8 @@ async function api(action, payload = {}) {
     });
     body = await res.json();
   } catch {
-    throw new Error(navigator.onLine ? 'Terjadi gangguan di server. Coba lagi beberapa saat.' : 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.');
+    const message = navigator.onLine ? 'Terjadi gangguan di server. Coba lagi beberapa saat.' : 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.';
+    throw Object.assign(new Error(message), { code: 'NETWORK' });
   }
   if (body.ok) return body.data;
   const err = Object.assign(new Error(body.error.message), body.error);
@@ -93,8 +94,9 @@ function bindForm(form, submit) {
   form.noValidate = true;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = $('button[type="submit"]', form);
-    if (btn.disabled) return;
+    const btn = e.submitter || $('button[type="submit"]', form);
+    if (btn.disabled || form.dataset.busy) return;
+    form.dataset.busy = '1';
     const label = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Memproses…';
@@ -108,6 +110,7 @@ function bindForm(form, submit) {
       if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); }
       else box.scrollIntoView({ block: 'center' });
     } finally {
+      delete form.dataset.busy;
       btn.disabled = false;
       btn.textContent = label;
     }
@@ -115,10 +118,11 @@ function bindForm(form, submit) {
 }
 
 // Daftar standar: cari, pagination server (5/10/25/50/100), empty state.
-function listView(view, { action, placeholder, card, empty, addHref, addLabel, onClick }) {
+function listView(view, { action, placeholder, card, empty, addHref, addLabel, onClick, filters = '', params = () => ({}) }) {
   const state = { q: '', page: 1, pageSize: 10 };
   view.innerHTML = `
     <input class="search" type="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
+    ${filters}
     <div data-list></div>
     ${addHref ? `<div class="sticky"><div><a class="btn block" href="${addHref}">＋ ${esc(addLabel)}</a></div></div>` : ''}`;
   const list = $('[data-list]', view);
@@ -129,13 +133,14 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
     const mine = ++seq;
     list.innerHTML = skeleton();
     try {
-      const data = await api(action, state);
+      const extra = params();
+      const data = await api(action, { ...state, ...extra });
       if (mine !== seq || !list.isConnected) return;
       rows = data.rows;
       state.page = data.page;
       if (!data.total) {
-        list.innerHTML = state.q
-          ? `<div class="card empty"><strong>Tidak ada hasil untuk "${esc(state.q)}".</strong><p>Coba kata lain atau hapus filter.</p></div>`
+        list.innerHTML = state.q || Object.values(extra).some(Boolean)
+          ? `<div class="card empty"><strong>Tidak ada hasil${state.q ? ` untuk "${esc(state.q)}"` : ''}.</strong><p>Coba kata lain atau hapus filter.</p></div>`
           : `<div class="card empty"><strong>${esc(empty[0])}</strong><p>${esc(empty[1])}</p></div>`;
         return;
       }
@@ -173,7 +178,15 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
     else if (onClick) onClick(btn, rows.find((r) => String(r.id ?? r.id_user) === btn.dataset.id), load);
   });
   load();
-  return load;
+  return (reset) => { if (reset) state.page = 1; return load(); };
+}
+
+// Ganti elemen halaman agar listener lama tidak ikut.
+function replaceView(old) {
+  const view = old.cloneNode(false);
+  view.removeAttribute('style');
+  old.replaceWith(view);
+  return view;
 }
 
 const App = {
@@ -203,11 +216,7 @@ const App = {
     $(`[data-nav="${route.nav}"]`)?.setAttribute('aria-current', 'page');
     document.title = `${route.title} · Laporan Harian Proyek`;
 
-    // Elemen baru tiap halaman agar listener lama tidak menumpuk.
-    const old = $('#view');
-    const view = old.cloneNode(false);
-    view.removeAttribute('style');
-    old.replaceWith(view);
+    const view = replaceView($('#view'));
     window.scrollTo(0, 0);
     if (!bare) $('#title').focus({ preventScroll: true });
     try {
@@ -220,7 +229,10 @@ const App = {
   start() {
     window.addEventListener('hashchange', () => { this.navCount++; this.render(); });
     $('#back').addEventListener('click', () => (this.navCount ? history.back() : (location.hash = '#/beranda')));
-    $('#nav-report').addEventListener('click', () => toast('Laporan Harian hadir di Fase 2.'));
+    $('#nav-report').addEventListener('click', () => {
+      if (location.hash === '#/laporan/baru') this.render();
+      else location.hash = '#/laporan/baru';
+    });
     this.render();
   }
 };

@@ -42,48 +42,108 @@ App.route(/^\/perencanaan\/([\w-]+)\/ubah$/, 'Ubah Perencanaan', 'perencanaan', 
 
 App.route(/^\/perencanaan\/([\w-]+)$/, 'Detail Perencanaan', 'perencanaan', async (view, id) => {
   view.innerHTML = skeleton();
-  const { header: h, items } = await api('perencanaan.get', { id });
+  const [{ header: h, items }, logo] = await Promise.all([api('perencanaan.get', { id }), getLogo()]);
+  if (!view.isConnected) return;
+  const unlock = isSA() && h.selesai_hari_ke && !h.kunci_dibuka;
   view.innerHTML = `
-    <div class="card"><h3>${esc(h.judul_proyek)}</h3><div>${esc(h.nama_instansi)}</div>
-      ${h.deskripsi_pekerjaan ? `<p style="white-space:pre-wrap">${esc(h.deskripsi_pekerjaan)}</p>` : ''}
-      <div class="muted">Mulai ${fmtDate(h.tanggal_mulai_kerja)} · ${h.total_durasi} hari</div>
-      ${progressBar(h.progres_rencana)}<div class="muted">Progres rencana ${fmtNum(h.progres_rencana)}%</div></div>
-    <h2>Pekerjaan</h2>
-    ${items.map((i, n) => `<div class="card"><h3>${n + 1}. ${esc(i.nama_pekerjaan)}</h3>
-      <div>Bobot ${fmtNum(i.bobot)}% · ${i.durasi_hari} hari</div>
-      <div class="muted">${fmtDate(i.tanggal_mulai_item)} – ${fmtDate(addDays(i.tanggal_mulai_item, i.durasi_hari - 1))}</div></div>`).join('')}
+    ${planTable({ judul: h.judul_proyek, instansi: h.nama_instansi, mulai: h.tanggal_mulai_kerja, logo,
+      items: items.map((i) => ({ nama: i.nama_pekerjaan, bobot: i.bobot, hari: i.mulai_hari_ke, durasi: i.durasi_hari })) })}
     <div class="actions">
       ${canEdit() ? `<a class="btn" href="#/perencanaan/${encodeURIComponent(id)}/ubah">Ubah</a>` : ''}
-      ${isSA() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}</div>`;
+      ${isSA() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}
+      ${unlock ? '<button type="button" class="btn alt" data-unlock>🔓 Buka kunci laporan</button>' : ''}</div>`;
+  $('[data-unlock]', view)?.addEventListener('click', async () => {
+    if (!await confirmSheet('Buka kunci laporan?', `Proyek sudah 100% di hari ke-${h.selesai_hari_ke}. Setelah dibuka, Superadmin bisa membuat laporan sesudah tanggal itu. Tercatat di audit log.`, 'Ya, buka kunci')) return;
+    try { await api('perencanaan.unlockDailyReport', { id }); toast('Kunci laporan dibuka.'); App.render(); }
+    catch (err) { toast(err.message); }
+  });
   $('[data-del]', view)?.addEventListener('click', async () => {
     if (await deleteProject(id, h.judul_proyek)) location.hash = '#/perencanaan';
   });
 });
 
+/* ---------- Logo & Tabel Perencanaan ---------- */
+
+let logoCache;
+function getLogo() {
+  // Kegagalan memuat logo tidak boleh menghalangi tabel.
+  logoCache ??= api('profil.logo.get').catch(() => { logoCache = null; return { data: '', nama_pt: '' }; });
+  return logoCache;
+}
+
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const shortDate = (iso, fullYear) => `${iso.slice(8, 10)}-${BULAN_PENDEK[iso.slice(5, 7) - 1]}-${fullYear ? iso.slice(0, 4) : iso.slice(2, 4)}`;
+const pct = (c) => `${String(c / 100).replace('.', ',')}%`;
+
+// items: [{ nama, bobot, hari, durasi }]. Bobot disebar rata per hari; pembulatan kumulatif agar jumlahnya pas.
+function planTable({ judul, instansi, mulai, items, logo }) {
+  const valid = (i) => Number.isInteger(i.hari) && i.hari >= 1 && Number.isInteger(i.durasi) && i.durasi >= 1 && i.hari + i.durasi - 1 <= 3650;
+  const days = Math.max(0, ...items.filter(valid).map((i) => i.hari + i.durasi - 1));
+  const columns = Array.from({ length: days }, (_, n) => n + 1);
+  const perDay = new Array(days + 1).fill(0);
+  let grand = 0;
+  const rows = items.map((item, n) => {
+    const bobot = Math.round((item.bobot || 0) * 100);
+    grand += bobot;
+    const cells = columns.map((d) => {
+      const k = d - item.hari + 1;
+      if (!valid(item) || k < 1 || k > item.durasi) return '<td></td>';
+      const value = Math.round(bobot * k / item.durasi) - Math.round(bobot * (k - 1) / item.durasi);
+      perDay[d] += value;
+      return `<td class="on">${pct(value)}</td>`;
+    }).join('');
+    return `<tr><td class="no">${n + 1}</td><th scope="row" colspan="2" class="name">${esc(item.nama || '—')}</th>${cells}<td class="sum">${pct(bobot)}</td></tr>`;
+  }).join('');
+  const brand = logo.data
+    ? `<img src="${logo.data}" alt="Logo ${esc(logo.nama_pt || 'perusahaan')}">`
+    : `<span class="muted">${esc(logo.nama_pt || 'Logo PT belum diunggah')}</span>`;
+  return `<div class="card plan">
+    <div class="plan-head"><div class="plan-title"><h3>${esc(judul || 'Judul proyek')}</h3><h3>${esc(instansi || 'Nama instansi')}</h3></div><div class="plan-logo">${brand}</div></div>
+    <p><strong>Tanggal mulai bekerja: ${mulai ? shortDate(mulai, true) : '—'}</strong></p>
+    <div class="plan-scroll" tabindex="0" role="region" aria-label="Tabel perencanaan, geser ke samping untuk melihat semua hari">
+      <table>
+        <thead>
+          <tr><th rowspan="2" class="no">No</th><th rowspan="2">Nama pekerjaan</th><th>Hari ke</th>${columns.map((d) => `<th class="day">${d}</th>`).join('')}<th rowspan="2">Total bobot per pekerjaan</th></tr>
+          <tr><th>Tanggal</th>${columns.map((d) => `<th class="day">${mulai ? shortDate(addDays(mulai, d - 1)) : ''}</th>`).join('')}</tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row" colspan="3">Total bobot per hari</th>${columns.map((d) => `<td class="sum">${perDay[d] ? pct(perDay[d]) : ''}</td>`).join('')}
+          <td class="grand ${grand === 10000 ? '' : 'bad'}">${pct(grand)}</td></tr></tfoot>
+      </table></div></div>`;
+}
+
 function projectForm(view, data) {
   const h = data?.header ?? {};
   const items = data
-    ? data.items.map((i) => ({ ...i, bobot: String(i.bobot).replace('.', ','), durasi_hari: String(i.durasi_hari) }))
-    : [{}];
+    ? data.items.map((i) => ({ ...i, bobot: String(i.bobot).replace('.', ','), durasi_hari: String(i.durasi_hari), mulai_hari_ke: String(i.mulai_hari_ke) }))
+    : [{ mulai_hari_ke: '1' }];
 
   view.innerHTML = `<form><div data-error></div>
     <div class="card">
       ${field('judul_proyek', 'Judul proyek', h.judul_proyek, { attrs: 'maxlength="120"' })}
       ${field('nama_instansi', 'Nama instansi', h.nama_instansi)}
       ${field('deskripsi_pekerjaan', 'Deskripsi pekerjaan (opsional)', h.deskripsi_pekerjaan, { type: 'textarea' })}
-      ${field('tanggal_mulai_kerja', 'Tanggal mulai bekerja', h.tanggal_mulai_kerja, { type: 'date', hint: 'Boleh diisi belakangan.' })}
-      ${field('total_durasi', 'Total durasi (hari)', '', { attrs: 'readonly', hint: 'Dihitung otomatis dari daftar pekerjaan.' })}
     </div>
     <h2>Pekerjaan</h2>
     <div data-items></div>
-    <button type="button" class="btn alt block" data-add>＋ Tambah Pekerjaan</button>
+    <button type="button" class="btn alt block" data-add style="margin-bottom:12px">＋ Tambah Pekerjaan</button>
+    <div class="card"><div class="grid2">
+      ${field('tanggal_mulai_kerja', 'Tanggal mulai bekerja', h.tanggal_mulai_kerja, { type: 'date' })}
+      ${field('total_durasi', 'Total durasi (hari)', '', { attrs: 'readonly' })}
+    </div><div class="hint">Tanggal mulai boleh diisi belakangan. Total durasi dihitung otomatis.</div></div>
+    <section data-preview hidden aria-label="Preview Tabel Perencanaan"><h2>Preview Tabel Perencanaan</h2><div data-table></div></section>
     <div class="sticky"><div style="flex-direction:column">
       <div class="total" data-total aria-live="polite"></div>
-      <button type="submit" class="btn block">Simpan</button></div></div>
+      <div class="buttons"><button type="button" class="btn alt" data-cancel>Batal</button>
+        <button type="button" class="btn alt" data-show>Preview</button>
+        <button type="submit" class="btn">Simpan</button></div></div></div>
   </form>`;
   view.style.paddingBottom = '230px';
   const form = $('form', view);
   const box = $('[data-items]', form);
+  const preview = $('[data-preview]', form);
+  let logo = null;
+  let dirty = false;
 
   function draw() {
     box.innerHTML = items.map((it, n) => `
@@ -96,50 +156,70 @@ function projectForm(view, data) {
         <div class="grid2">
           ${field(`items.${n}.bobot`, 'Bobot (%)', it.bobot, { attrs: 'data-k="bobot" inputmode="decimal"' })}
           ${field(`items.${n}.durasi_hari`, 'Durasi (hari)', it.durasi_hari, { attrs: 'data-k="durasi_hari" inputmode="numeric"' })}
+          ${field(`items.${n}.mulai_hari_ke`, 'Mulai hari ke', it.mulai_hari_ke, { attrs: 'data-k="mulai_hari_ke" inputmode="numeric"' })}
+          ${field(`items.${n}.tanggal`, 'Tanggal mulai', '', { attrs: 'readonly tabindex="-1" data-date' })}
         </div>
-        ${field(`items.${n}.tanggal_mulai_item`, 'Tanggal mulai', it.tanggal_mulai_item, { type: 'date', attrs: 'data-k="tanggal_mulai_item"' })}
         <div class="muted" data-end></div>
       </fieldset>`).join('');
-    bindDates(box);
     recalc();
   }
 
+  const numbers = (it) => ({ nama: it.nama_pekerjaan, bobot: parseNum(it.bobot) || 0, hari: parseNum(it.mulai_hari_ke), durasi: parseNum(it.durasi_hari) });
+
   function recalc() {
+    const mulai = form.tanggal_mulai_kerja.value;
     let cents = 0;
-    const ends = [];
+    let last = 0;
     items.forEach((it, n) => {
-      const b = parseNum(it.bobot);
-      if (!Number.isNaN(b)) cents += Math.round(b * 100);
-      const dur = parseNum(it.durasi_hari);
-      let end = '';
-      if (it.tanggal_mulai_item && Number.isInteger(dur) && dur >= 1 && dur <= 3650) {
-        end = addDays(it.tanggal_mulai_item, dur - 1);
-        ends.push(end);
-      }
-      $(`[data-row="${n}"] [data-end]`, box).textContent = end ? `Selesai: ${fmtDate(end)}` : '';
+      const { bobot, hari, durasi } = numbers(it);
+      cents += Math.round(bobot * 100);
+      const okDay = Number.isInteger(hari) && hari >= 1 && hari <= 3650;
+      const okEnd = okDay && Number.isInteger(durasi) && durasi >= 1 && hari + durasi - 1 <= 3650;
+      if (okEnd) last = Math.max(last, hari + durasi - 1);
+      const row = $(`[data-row="${n}"]`, box);
+      $('[data-date]', row).value = mulai && okDay ? shortDate(addDays(mulai, hari - 1), true) : '';
+      $('[data-end]', row).textContent = mulai && okEnd ? `Selesai: ${fmtDate(addDays(mulai, hari + durasi - 2))}` : '';
     });
-    const starts = items.map((i) => i.tanggal_mulai_item).filter(Boolean).sort();
-    const first = form.tanggal_mulai_kerja.value || starts[0];
-    form.total_durasi.value = first && ends.length
-      ? Math.round((Date.parse(ends.sort().at(-1)) - Date.parse(first)) / 86400000) + 1
-      : '';
+    form.total_durasi.value = last || '';
     const total = $('[data-total]', form);
     const ok = cents === 10000;
     total.textContent = `${ok ? '✅' : '⚠️'} Total bobot: ${fmtNum(cents / 100)}% dari 100%`;
     total.className = `total ${ok ? 'ok' : 'bad'}`;
+    if (!preview.hidden) drawPreview();
+  }
+
+  function drawPreview() {
+    $('[data-table]', preview).innerHTML = planTable({
+      judul: form.judul_proyek.value, instansi: form.nama_instansi.value, mulai: form.tanggal_mulai_kerja.value,
+      items: items.map(numbers), logo: logo ?? { data: '', nama_pt: '' }
+    });
   }
 
   form.addEventListener('input', (e) => {
+    dirty = true;
     const key = e.target.dataset.k;
     if (key) items[e.target.closest('[data-row]').dataset.row][key] = e.target.value;
     recalc();
   });
 
-  form.addEventListener('click', (e) => {
+  form.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.type === 'submit') return;
+    if (btn.matches('[data-cancel]')) {
+      if (!dirty || await confirmSheet('Batalkan pengisian?', 'Isian yang belum disimpan akan hilang.', 'Ya, buang isian')) $('#back').click();
+      return;
+    }
+    if (btn.matches('[data-show]')) {
+      preview.hidden = false;
+      drawPreview();
+      preview.scrollIntoView({ block: 'start' });
+      logo = await getLogo();
+      if (preview.isConnected) drawPreview();
+      return;
+    }
     if (btn.matches('[data-add]')) {
-      items.push({ tanggal_mulai_item: form.tanggal_mulai_kerja.value });
+      items.push({});
+      dirty = true;
       draw();
       box.lastElementChild.querySelector('input').focus();
       return;
@@ -150,6 +230,7 @@ function projectForm(view, data) {
     if (btn.matches('[data-up]')) [items[n - 1], items[n]] = [items[n], items[n - 1]];
     else if (btn.matches('[data-down]')) [items[n + 1], items[n]] = [items[n], items[n + 1]];
     else if (btn.matches('[data-remove]')) items.splice(n, 1);
+    dirty = true;
     draw();
   });
 
@@ -159,7 +240,7 @@ function projectForm(view, data) {
       nama_pekerjaan: it.nama_pekerjaan ?? '',
       bobot: parseNum(it.bobot) || 0,
       durasi_hari: parseNum(it.durasi_hari) || 0,
-      tanggal_mulai_item: it.tanggal_mulai_item ?? ''
+      mulai_hari_ke: parseNum(it.mulai_hari_ke) || 0
     }));
     const low = parsed.findIndex((i) => i.bobot < 0.01);
     if (low >= 0) throw Object.assign(new Error('Bobot setiap pekerjaan minimal 0,01%.'), { field: `items.${low}.bobot` });
@@ -177,6 +258,6 @@ function projectForm(view, data) {
     location.hash = `#/perencanaan/${res.id}`;
   });
 
-  bindDates($('.card', form));
+  bindDates(form);
   draw();
 }

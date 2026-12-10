@@ -60,7 +60,7 @@ input[readonly] { background: var(--surface); }
 .total { font-weight: 700; margin: 8px 0; }
 .total.ok { color: var(--sukses); }
 .total.bad { color: var(--bahaya); }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
 
 .skeleton { height: 84px; border-radius: 12px; margin-bottom: 12px; background: linear-gradient(90deg, #E2E8F0, #F8FAFC, #E2E8F0); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
 @keyframes sk { to { background-position: -200% 0; } }
@@ -75,3 +75,68 @@ input[readonly] { background: var(--surface); }
 .options { border: 1px solid var(--garis); border-radius: 8px; background: var(--card); max-height: 260px; overflow: auto; margin-top: 4px; }
 .options button { display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--surface); background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .menu a, .menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 56px; border: 0; font: 600 1rem sans-serif; font-family: inherit; text-align: left; cursor: pointer; }
+
+/* Laporan harian */
+.badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .85rem; font-weight: 700; }
+.badge.ok { background: #DCFCE7; color: #14532D; }
+.badge.bad { background: #FEE2E2; color: #7F1D1D; }
+.badge.warn { background: #FEF3C7; color: #78350F; }
+.badge.info { background: #DBEAFE; color: #1E3A8A; }
+.plus { color: var(--sukses); font-weight: 700; }
+.minus { color: #B91C1C; font-weight: 700; }
+.progres { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.progres caption { text-align: left; margin-bottom: 6px; }
+.progres thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.progres tbody, .progres tfoot, .progres caption { display: block; }
+.progres tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--card); border-radius: 12px; box-shadow: var(--bayang); padding: 12px; margin-bottom: 8px; }
+.progres tfoot tr { border: 2px solid var(--teks); }
+.progres th { grid-column: 1 / -1; text-align: left; }
+.progres td { padding: 0; }
+.progres td::before { content: attr(data-label); display: block; font-size: .8rem; color: var(--sekunder); }
+.progres td.today:has(input) { grid-column: 1 / -1; order: 1; }
+.progres td.today input { min-height: 52px; font-size: 1.4rem; font-weight: 700; }
+@media (min-width: 768px) {
+  .progres { display: table; background: var(--card); }
+  .progres caption { display: table-caption; }
+  .progres thead { position: static; display: table-header-group; width: auto; height: auto; clip-path: none; }
+  .progres tbody { display: table-row-group; }
+  .progres tfoot { display: table-footer-group; font-weight: 700; }
+  .progres tr { display: table-row; }
+  .progres th, .progres td { display: table-cell; padding: 8px; border: 1px solid var(--garis); text-align: left; vertical-align: top; }
+  .progres td::before { content: none; }
+}
+.photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.photos figure { margin: 0; text-align: center; }
+.photos .row { justify-content: center; gap: 4px; flex-wrap: nowrap; }
+.thumb { aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; }
+.thumb .skeleton { width: 100%; height: 100%; margin: 0; }
+.chart { height: 300px; }
+.preview ol { margin-top: 4px; }
+.preview { margin-bottom: 12px; }
+progress { width: 100%; }
+.visually-hidden { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; padding: 0; border: 0; }
+label.btn { position: relative; }
+label.btn:focus-within { outline: 3px solid #93C5FD; }
+
+/* Tabel Perencanaan */
+.buttons { display: flex; gap: 8px; }
+.buttons .btn { flex: 1; }
+.plan-head { display: flex; flex-wrap: wrap-reverse; gap: 8px; align-items: flex-start; justify-content: flex-end; }
+.plan-title { flex: 1 1 220px; text-align: center; }
+.plan-logo { display: flex; align-items: center; justify-content: center; max-width: 180px; min-height: 48px; text-align: center; }
+.plan-logo img { max-width: 100%; max-height: 72px; }
+.plan-scroll { overflow-x: auto; }
+.plan table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .85rem; border-top: 1px solid #334155; border-left: 1px solid #334155; }
+.plan th, .plan td { border: solid #334155; border-width: 0 1px 1px 0; padding: 4px; text-align: center; white-space: nowrap; }
+.plan .name { text-align: left; white-space: normal; min-width: 130px; font-weight: 400; }
+.plan .no { position: sticky; left: 0; background: var(--card); }
+.plan .day { min-width: 62px; font-size: .78rem; }
+.plan td.on { background: #2F62B5; color: #fff; }
+.plan td.sum { background: #F8CBAD; }
+.plan td.grand { background: #843C0C; color: #fff; font-weight: 700; }
+.plan td.grand.bad { background: var(--bahaya); }
+.plan thead tr:first-child th:last-child { white-space: normal; min-width: 76px; }
+main:has(.plan) { max-width: 1040px; }
+.row > strong:last-child { margin-left: auto; }
+.stats .badge { border-radius: 8px; padding: 2px 6px; }
