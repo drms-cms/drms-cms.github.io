@@ -14,6 +14,9 @@ const parseNum = (s) => {
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 };
 
+// Bootstrap Icons berwarna; tanpa warna = ikut warna teks (mis. di tombol biru).
+const icon = (name, color = '') => `<i class="bi bi-${name}${color ? ` c-${color}` : ''}" aria-hidden="true"></i>`;
+
 const store = {
   get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
   set session(v) { v ? sessionStorage.setItem('sesi', JSON.stringify(v)) : sessionStorage.removeItem('sesi'); }
@@ -65,7 +68,7 @@ function confirmSheet(title, message, okLabel = 'Ya, hapus') {
 }
 
 const skeleton = () => '<div class="skeleton"></div>'.repeat(3);
-const errorBox = (msg) => `<div class="error-box" role="alert">⚠️ ${esc(msg)}</div>`;
+const errorBox = (msg) => `<div class="error-box" role="alert">${icon('exclamation-triangle-fill', 'red')} ${esc(msg)}</div>`;
 
 function field(name, label, value = '', { type = 'text', attrs = '', hint = '' } = {}) {
   const control = type === 'textarea'
@@ -97,7 +100,7 @@ function bindForm(form, submit) {
     const btn = e.submitter || $('button[type="submit"]', form);
     if (btn.disabled || form.dataset.busy) return;
     form.dataset.busy = '1';
-    const label = btn.textContent;
+    const label = btn.innerHTML;
     btn.disabled = true;
     btn.textContent = 'Memproses…';
     box.innerHTML = '';
@@ -112,9 +115,23 @@ function bindForm(form, submit) {
     } finally {
       delete form.dataset.busy;
       btn.disabled = false;
-      btn.textContent = label;
+      btn.innerHTML = label;
     }
   });
+}
+
+function pager({ page, pageSize, total, rows }) {
+  const from = (page - 1) * pageSize + 1;
+  const to = from + rows.length - 1;
+  return `<div class="pager">
+    <label class="muted">Baris per halaman
+      <select data-size>${[5, 10, 25, 50, 100].map((n) => `<option ${n === pageSize ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    </label>
+    <span class="muted">Menampilkan ${from}–${to} dari ${total}</span>
+    <div class="row">
+      <button type="button" class="btn alt" data-prev ${page <= 1 ? 'disabled' : ''}>${icon('chevron-left')} Sebelumnya</button>
+      <button type="button" class="btn alt" data-next ${to >= total ? 'disabled' : ''}>Berikutnya ${icon('chevron-right')}</button>
+    </div></div>`;
 }
 
 // Daftar standar: cari, pagination server (5/10/25/50/100), empty state.
@@ -124,7 +141,7 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
     <input class="search" type="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
     ${filters}
     <div data-list></div>
-    ${addHref ? `<div class="sticky"><div><a class="btn block" href="${addHref}">＋ ${esc(addLabel)}</a></div></div>` : ''}`;
+    ${addHref ? `<div class="sticky"><div><a class="btn block" href="${addHref}">${icon('plus-lg')} ${esc(addLabel)}</a></div></div>` : ''}`;
   const list = $('[data-list]', view);
   let rows = [];
   let seq = 0;
@@ -144,18 +161,7 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
           : `<div class="card empty"><strong>${esc(empty[0])}</strong><p>${esc(empty[1])}</p></div>`;
         return;
       }
-      const from = (data.page - 1) * data.pageSize + 1;
-      list.innerHTML = rows.map(card).join('') + `
-        <div class="pager">
-          <label class="muted">Baris per halaman
-            <select data-size>${[5, 10, 25, 50, 100].map((n) => `<option ${n === state.pageSize ? 'selected' : ''}>${n}</option>`).join('')}</select>
-          </label>
-          <span class="muted">Menampilkan ${from}–${from + rows.length - 1} dari ${data.total}</span>
-          <div class="row">
-            <button type="button" class="btn alt" data-prev ${data.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
-            <button type="button" class="btn alt" data-next ${from + rows.length - 1 >= data.total ? 'disabled' : ''}>Berikutnya</button>
-          </div>
-        </div>`;
+      list.innerHTML = rows.map(card).join('') + pager(data);
     } catch (err) {
       if (mine === seq) list.innerHTML = errorBox(err.message) + '<button type="button" class="btn alt" data-retry>Coba lagi</button>';
     }
@@ -189,6 +195,33 @@ function replaceView(old) {
   return view;
 }
 
+/* ---------- Notifikasi (lonceng kanan atas) ---------- */
+
+let notices = { rows: [], penyimpanan: '' };
+let noticeAt = 0;
+
+// Dicek ulang paling sering tiap 10 menit, atau saat dipaksa setelah unggahan gagal.
+async function refreshBell(force) {
+  if (!store.session || (!force && Date.now() - noticeAt < 600000)) return;
+  noticeAt = Date.now();
+  try { notices = await api('notif.list'); } catch { return; }
+  const count = $('#bell-count');
+  count.textContent = notices.rows.length;
+  count.hidden = !notices.rows.length;
+  $('#bell').setAttribute('aria-label', notices.rows.length ? `Notifikasi, ${notices.rows.length} baru` : 'Notifikasi');
+}
+
+async function openBell() {
+  await refreshBell(true);
+  const dlg = $('#sheet');
+  dlg.innerHTML = `<h3>Notifikasi</h3>
+    ${notices.rows.map((n) => `<div class="${n.level === 'bahaya' ? 'error-box' : 'info-box'}">${icon('device-hdd-fill', n.level === 'bahaya' ? 'red' : 'orange')}
+      <strong>${esc(n.judul)}</strong><br>${esc(n.pesan)}</div>`).join('') || `<p>${icon('check-circle-fill', 'green')} Tidak ada notifikasi.</p>`}
+    ${notices.penyimpanan ? `<p class="muted">Google Drive terpakai: ${esc(notices.penyimpanan)}</p>` : ''}
+    <form method="dialog" class="actions"><button class="btn alt">Tutup</button></form>`;
+  dlg.showModal();
+}
+
 const App = {
   routes: [],
   notice: '',
@@ -199,7 +232,7 @@ const App = {
   async render() {
     const path = location.hash.slice(1) || '/beranda';
     const logged = !!store.session;
-    if (!logged && path !== '/login') { location.replace('#/login'); return; }
+    if (!logged && path !== '/login') { noticeAt = 0; location.replace('#/login'); return; }
     if (logged && path === '/login') { location.replace('#/beranda'); return; }
 
     let match;
@@ -216,6 +249,7 @@ const App = {
     $(`[data-nav="${route.nav}"]`)?.setAttribute('aria-current', 'page');
     document.title = `${route.title} · Laporan Harian Proyek`;
 
+    if (!bare) refreshBell();
     const view = replaceView($('#view'));
     window.scrollTo(0, 0);
     if (!bare) $('#title').focus({ preventScroll: true });
@@ -233,6 +267,7 @@ const App = {
       if (location.hash === '#/laporan/baru') this.render();
       else location.hash = '#/laporan/baru';
     });
+    $('#bell').addEventListener('click', openBell);
     this.render();
   }
 };

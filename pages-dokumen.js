@@ -1,4 +1,4 @@
-// Manajemen Nomor Dokumen + combobox pemilih proyek.
+// Kelengkapan Dokumen + combobox pemilih proyek.
 
 const projectLabel = (p) => `${p.judul_proyek} — ${p.nama_instansi} — ${fmtDate(p.tanggal_mulai_kerja)}`;
 
@@ -16,7 +16,7 @@ function projectPicker(root, selected, onChange = () => {}) {
   let seq = 0;
 
   function show(p) {
-    chosen.innerHTML = p ? `<div class="info-box" style="margin:8px 0 0">✅ <strong>${esc(p.judul_proyek)}</strong><br>${esc(p.nama_instansi)}<br>${fmtDate(p.tanggal_mulai_kerja)}</div>` : '';
+    chosen.innerHTML = p ? `<div class="info-box" style="margin:8px 0 0">${icon('check-circle-fill', 'green')} <strong>${esc(p.judul_proyek)}</strong><br>${esc(p.nama_instansi)}<br>${fmtDate(p.tanggal_mulai_kerja)}</div>` : '';
     input.value = p ? p.judul_proyek : '';
   }
   async function search(q) {
@@ -59,18 +59,20 @@ function projectPicker(root, selected, onChange = () => {}) {
   return () => value;
 }
 
-App.route(/^\/dokumen$/, 'Nomor Dokumen', 'data', (view) => {
+App.route(/^\/dokumen$/, 'Kelengkapan Dokumen', 'data', (view) => {
   listView(view, {
     action: 'dokumen.list',
     placeholder: 'Cari nomor atau nama proyek…',
-    empty: ['Belum ada nomor dokumen.', 'Catat SPK proyek agar mudah dirujuk.'],
+    empty: ['Belum ada kelengkapan dokumen.', 'Catat SPK dan PO proyek agar mudah dirujuk.'],
     addHref: canEdit() ? '#/dokumen/baru' : null,
-    addLabel: 'Tambah Nomor Dokumen',
-    card: (d) => `<div class="card"><h3>${esc(d.nomor_spk)}</h3>
-      <div>${esc(d.judul_proyek)}</div><div class="muted">${esc(d.nama_instansi)}</div>
+    addLabel: 'Tambah Dokumen',
+    card: (d) => `<div class="card"><h3>${icon('file-earmark-text-fill', 'blue')} ${esc(d.nomor_spk)}</h3>
+      <div>${esc(d.judul_proyek)}</div><div class="muted">${esc(d.instansi_dokumen)}</div>
       <div class="muted">Tanggal SPK ${fmtDate(d.tanggal_spk)}</div>
       ${[['PO', d.nomor_po], ['LOI', d.nomor_loi, d.tanggal_loi], ['SPMK', d.nomor_spmk, d.tanggal_spmk]]
         .filter((x) => x[1]).map((x) => `<div class="muted">${x[0]}: ${esc(x[1])}${x[2] ? ` (${fmtDate(x[2])})` : ''}</div>`).join('')}
+      ${[['Pelaksana', d.nama_pelaksana, d.jabatan_pelaksana], ['Pengawas', d.nama_pengawas, d.jabatan_pengawas]]
+        .filter((x) => x[1]).map((x) => `<div class="muted">${x[0]}: ${esc(x[1])}${x[2] ? `, ${esc(x[2])}` : ''}</div>`).join('')}
       ${canEdit() ? `<div class="actions"><a class="btn alt" href="#/dokumen/${encodeURIComponent(d.id)}">Ubah</a>
         <button type="button" class="btn alt danger" data-id="${esc(d.id)}">Hapus</button></div>` : ''}</div>`,
     onClick: async (btn, d, load) => {
@@ -82,19 +84,29 @@ App.route(/^\/dokumen$/, 'Nomor Dokumen', 'data', (view) => {
   });
 });
 
-App.route(/^\/dokumen\/([\w-]+)$/, 'Form Nomor Dokumen', 'data', async (view, id) => {
+App.route(/^\/dokumen\/([\w-]+)$/, 'Form Kelengkapan Dokumen', 'data', async (view, id) => {
   view.innerHTML = skeleton();
-  const d = id === 'baru' ? null : await api('dokumen.get', { id });
+  const [d, profil] = await Promise.all([id === 'baru' ? null : api('dokumen.get', { id }), api('profil.get')]);
   if (!view.isConnected) return;
   const date = (name, label) => field(name, label, d?.[name], { type: 'date' });
-  view.innerHTML = `<form class="card"><div data-error></div><div data-picker></div>
-    ${field('nomor_spk', 'Nomor SPK', d?.nomor_spk)}${date('tanggal_spk', 'Tanggal SPK')}
-    ${field('nomor_po', 'Nomor PO (opsional)', d?.nomor_po)}
-    ${field('nomor_loi', 'Nomor LOI (opsional)', d?.nomor_loi)}${date('tanggal_loi', 'Tanggal LOI')}
-    ${field('nomor_spmk', 'Nomor SPMK (opsional)', d?.nomor_spmk)}${date('tanggal_spmk', 'Tanggal SPMK')}
+  const text = (name, label, value = d?.[name], hint = '') => field(name, label, value, { attrs: 'maxlength="120"', hint });
+  view.innerHTML = `<form><div data-error></div>
+    <h2>${icon('file-earmark-text-fill', 'blue')} Dokumen</h2><div class="card"><div data-picker></div>
+      ${field('nomor_spk', 'Nomor SPK', d?.nomor_spk)}${date('tanggal_spk', 'Tanggal SPK')}
+      ${field('nomor_po', 'Nomor PO', d?.nomor_po)}
+      ${field('nomor_loi', 'Nomor LOI (opsional)', d?.nomor_loi)}${date('tanggal_loi', 'Tanggal LOI (opsional)')}
+      ${field('nomor_spmk', 'Nomor SPMK (opsional)', d?.nomor_spmk)}${date('tanggal_spmk', 'Tanggal SPMK (opsional)')}</div>
+    <h2>${icon('building-fill', 'teal')} Pelaksana</h2><div class="card">
+      ${text('nama_pt', 'Nama PT kita', d?.nama_pt || profil.nama_pt, 'Terisi otomatis dari Profil Perusahaan.')}
+      ${text('nama_pelaksana', 'Nama Pelaksana Pekerjaan')}
+      ${text('jabatan_pelaksana', 'Jabatan pelaksana')}</div>
+    <h2>${icon('person-check-fill', 'purple')} Instansi dan pengawas</h2><div class="card">
+      ${text('instansi_dokumen', 'Nama instansi', d?.instansi_dokumen, 'Terisi otomatis dari proyek yang dipilih.')}
+      ${text('nama_pengawas', 'Nama Pengawas Pekerjaan')}
+      ${text('jabatan_pengawas', 'Jabatan pengawas')}</div>
     <button type="submit" class="btn block">Simpan</button></form>`;
   const f = $('form', view);
-  const getProject = projectPicker($('[data-picker]', f), d);
+  const getProject = projectPicker($('[data-picker]', f), d, (p) => { if (p) f.instansi_dokumen.value = p.nama_instansi; });
   bindDates(f);
   bindForm(f, async () => {
     const payload = Object.fromEntries(new FormData(f));
@@ -102,7 +114,7 @@ App.route(/^\/dokumen\/([\w-]+)$/, 'Form Nomor Dokumen', 'data', async (view, id
     payload.id_perencanaan = getProject();
     if (!payload.id_perencanaan) throw Object.assign(new Error('Pilih proyek dari daftar.'), { field: 'id_perencanaan' });
     await api('dokumen.save', payload);
-    toast('Nomor dokumen disimpan.');
+    toast('Kelengkapan dokumen disimpan.');
     location.hash = '#/dokumen';
   });
 }, { guard: canEdit });

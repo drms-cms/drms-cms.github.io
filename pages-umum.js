@@ -1,61 +1,42 @@
-// Login, Beranda, Data Master, User, Profil, Lainnya.
+// Login, Beranda, Data Master, User, Profil, Pengaturan, Lainnya, Audit Log.
 
 App.route(/^\/login$/, 'Masuk', '', (view) => {
   view.innerHTML = `
     <form class="card" style="max-width:420px;margin:8vh auto">
-      <div style="text-align:center;margin-bottom:12px">
-        <img src="Logo-DRMS.png" alt="Logo DRMS" style="width:clamp(72px, 22vw, 110px);max-width:100%;height:auto;object-fit:contain;display:inline-block">
-      </div>
-      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Daily Report Management System</h1>
+      <div style="font-size:3rem;text-align:center">${icon('building-fill-gear', 'blue')}</div>
+      <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
       ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
       <div data-error></div>
       ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
       <div class="field"><label for="f-password">Password</label>
         <div class="password"><input id="f-password" name="password" type="password" autocomplete="current-password">
-          <button type="button" class="icon-btn" data-eye aria-label="Tampilkan password" aria-pressed="false">👁</button></div></div>
+          <button type="button" class="icon-btn" data-eye aria-label="Tampilkan password" aria-pressed="false">${icon('eye-fill', 'blue')}</button></div></div>
       <button type="submit" class="btn block">Masuk</button>
-      <p class="muted" style="text-align:center">Lupa password? Hubungi Superadmin.</p>
+      <p class="muted helpdesk" data-help>Lupa password? Hubungi Superadmin.</p>
     </form>`;
+  showHelpdesk($('[data-help]', view));
   App.notice = '';
   const form = $('form', view);
   $('[data-eye]', form).addEventListener('click', (e) => {
     const show = form.password.type === 'password';
     form.password.type = show ? 'text' : 'password';
     e.currentTarget.setAttribute('aria-pressed', show);
+    e.currentTarget.innerHTML = icon(show ? 'eye-slash-fill' : 'eye-fill', 'blue');
   });
   bindForm(form, async () => {
     store.session = await api('auth.login', { username: form.username.value, password: form.password.value });
     location.hash = '#/beranda';
   });
 });
-// // Login, Beranda, Data Master, User, Profil, Lainnya.
 
-// App.route(/^\/login$/, 'Masuk', '', (view) => {
-//   view.innerHTML = `
-//     <form class="card" style="max-width:420px;margin:8vh auto">
-//       <div style="font-size:3rem;text-align:center" aria-hidden="true">🏗️</div>
-//       <h1 style="text-align:center;margin-bottom:16px;font-size:1.3rem">Laporan Harian Proyek</h1>
-//       ${App.notice ? `<div class="info-box">${esc(App.notice)}</div>` : ''}
-//       <div data-error></div>
-//       ${field('username', 'Username', '', { attrs: 'autocomplete="username" autocapitalize="none"' })}
-//       <div class="field"><label for="f-password">Password</label>
-//         <div class="password"><input id="f-password" name="password" type="password" autocomplete="current-password">
-//           <button type="button" class="icon-btn" data-eye aria-label="Tampilkan password" aria-pressed="false">👁</button></div></div>
-//       <button type="submit" class="btn block">Masuk</button>
-//       <p class="muted" style="text-align:center">Lupa password? Hubungi Superadmin.</p>
-//     </form>`;
-//   App.notice = '';
-//   const form = $('form', view);
-//   $('[data-eye]', form).addEventListener('click', (e) => {
-//     const show = form.password.type === 'password';
-//     form.password.type = show ? 'text' : 'password';
-//     e.currentTarget.setAttribute('aria-pressed', show);
-//   });
-//   bindForm(form, async () => {
-//     store.session = await api('auth.login', { username: form.username.value, password: form.password.value });
-//     location.hash = '#/beranda';
-//   });
-// });
+// Pesan bantuan dari Pengaturan, diakhiri logo WhatsApp yang bisa diketuk.
+async function showHelpdesk(box) {
+  let info;
+  try { info = await api('public.info'); } catch { return; } // teks bawaan tetap tampil
+  const text = encodeURIComponent('Halo Admin, saya butuh bantuan masuk ke aplikasi Laporan Harian Proyek.');
+  box.innerHTML = `${esc(info.pesan_helpdesk)}${/^\d+$/.test(info.wa_admin)
+    ? ` <a class="wa" href="https://wa.me/${info.wa_admin}?text=${text}" target="_blank" rel="noopener" aria-label="Hubungi admin lewat WhatsApp">${icon('whatsapp')}</a>` : ''}`;
+}
 
 const progressBar = (p) => `<div class="bar" aria-hidden="true"><i style="width:${Number(p)}%"></i></div>`;
 
@@ -68,31 +49,32 @@ App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
     <div class="card"><h3>Selamat ${greet}, ${esc(store.session.user.nama_lengkap)}</h3><div class="muted">${fmtDate(data.tanggal)}</div></div>
     <div class="stats">
       <div class="card"><strong>${data.proyek_aktif}</strong><span class="muted">Proyek aktif</span></div>
-      <div class="card"><strong>${data.proyek_aktif ? `${data.sudah_lapor}/${data.proyek_aktif}` : '—'}</strong><span class="muted">Laporan hari ini: ${!data.proyek_aktif ? '—' : data.sudah_lapor >= data.proyek_aktif ? '✅ sudah' : '⏳ belum'}</span></div>
-      <div class="card"><strong>${data.proyek_terlambat}</strong>${data.proyek_terlambat ? '<span class="badge bad">⚠️ Proyek terlambat</span>' : '<span class="muted">Proyek terlambat</span>'}</div>
+      <div class="card"><strong>${data.proyek_aktif ? `${data.sudah_lapor}/${data.proyek_aktif}` : '—'}</strong><span class="muted">Laporan hari ini: ${!data.proyek_aktif ? '—' : data.sudah_lapor >= data.proyek_aktif ? `${icon('check-circle-fill', 'green')} sudah` : `${icon('hourglass-split', 'orange')} belum`}</span></div>
+      <div class="card"><strong>${data.proyek_terlambat}</strong>${data.proyek_terlambat ? `<span class="badge bad">${icon('exclamation-triangle-fill')} Proyek terlambat</span>` : '<span class="muted">Proyek terlambat</span>'}</div>
     </div>
-    <a class="btn block" href="#/laporan/baru">＋ Buat Laporan Harian</a>
+    <a class="btn block" href="#/laporan/baru">${icon('plus-lg')} Buat Laporan Harian</a>
     <p style="text-align:center"><a href="#/laporan">Lihat semua laporan</a></p>
     <h2>Proyek terakhir</h2>
     ${data.terbaru.length ? data.terbaru.map((p) => `
       <a class="card" href="#/perencanaan/${encodeURIComponent(p.id)}">
         <h3>${esc(p.judul_proyek)}</h3><div class="muted">${esc(p.nama_instansi)}</div>
         ${progressBar(p.progres_aktual)}<div class="muted">Aktual ${fmtNum(p.progres_aktual)}% · Target ${fmtNum(p.progres_rencana)}%</div>
-        ${p.terlambat ? '<span class="badge warn">⚠️ Terlambat</span>' : ''}
+        ${p.terlambat ? `<span class="badge warn">${icon('exclamation-triangle-fill')} Terlambat</span>` : ''}
       </a>`).join('') : '<div class="card empty"><strong>Belum ada perencanaan.</strong><p>Proyek yang dibuat akan tampil di sini.</p></div>'}`;
 });
 
 const MASTERS = {
-  satuan: { title: 'Satuan', label: 'Nama satuan', contoh: 'Orang, Unit, m², Zak', max: 30 },
-  alatkerja: { title: 'Alat Kerja', label: 'Nama alat kerja', contoh: 'Molen, Scaffolding, Genset', max: 80 },
-  jenispersonel: { title: 'Jenis Personel', label: 'Nama jenis personel', contoh: 'Mandor, Tukang, Kenek, Operator', max: 60 }
+  satuan: { title: 'Satuan', label: 'Nama satuan', contoh: 'Orang, Unit, m², Zak', max: 30, icon: 'rulers', color: 'purple' },
+  alatkerja: { title: 'Alat Kerja', label: 'Nama alat kerja', contoh: 'Molen, Scaffolding, Genset', max: 80, icon: 'tools', color: 'orange' },
+  jenispersonel: { title: 'Jenis Personel', label: 'Nama jenis personel', contoh: 'Mandor, Tukang, Kenek, Operator', max: 60, icon: 'people-fill', color: 'teal' }
 };
 
+const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><span>${icon(name, color)} ${esc(text)}</span>${icon('chevron-right', 'gray')}</a>`;
+
 App.route(/^\/data$/, 'Data', 'data', (view) => {
-  const link = (href, text) => `<a class="card" href="${href}">${esc(text)}<span aria-hidden="true">›</span></a>`;
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${link('#/laporan', 'Laporan Harian')}${link('#/dokumen', 'Nomor Dokumen')}
-    <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => link(`#/master/${k}`, m.title)).join('')}</div>`;
+    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}
+    <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}</div>`;
 });
 
 for (const [key, m] of Object.entries(MASTERS)) {
@@ -136,7 +118,7 @@ for (const [key, m] of Object.entries(MASTERS)) {
       }
     });
     if (isSA()) {
-      body.insertAdjacentHTML('beforeend', `<div class="sticky"><div><button type="button" class="btn block">＋ Tambah ${esc(m.title)}</button></div></div>`);
+      body.insertAdjacentHTML('beforeend', `<div class="sticky"><div><button type="button" class="btn block">${icon('plus-lg')} Tambah ${esc(m.title)}</button></div></div>`);
       $('.sticky button', body).addEventListener('click', () => edit(null));
     }
   });
@@ -151,7 +133,7 @@ App.route(/^\/user$/, 'Manajemen User', 'lainnya', (view) => {
     addLabel: 'Tambah User',
     card: (u) => `<div class="card"><h3>${esc(u.nama_lengkap)}</h3>
       <div class="muted">${esc(u.username)} · ${esc(u.role)}${u.jabatan ? ' · ' + esc(u.jabatan) : ''}</div>
-      <div class="muted">${u.aktif ? '✅ Aktif' : '⛔ Nonaktif'}</div>
+      <div class="muted">${u.aktif ? `${icon('check-circle-fill', 'green')} Aktif` : `${icon('slash-circle-fill', 'red')} Nonaktif`}</div>
       <div class="actions"><button type="button" class="btn alt" data-act="edit" data-id="${esc(u.id_user)}">Ubah</button>
       ${u.id_user !== store.session.user.id_user ? `<button type="button" class="btn alt danger" data-act="del" data-id="${esc(u.id_user)}">Hapus</button>` : ''}</div></div>`,
     onClick: async (btn, u, load) => {
@@ -254,13 +236,40 @@ App.route(/^\/profil$/, 'Profil Perusahaan', 'lainnya', async (view) => {
   });
 });
 
+App.route(/^\/pengaturan$/, 'Pengaturan', 'lainnya', async (view) => {
+  view.innerHTML = skeleton();
+  const s = await api('pengaturan.get');
+  if (!view.isConnected) return;
+  const toggle = (name, label, hint) => `<div class="field"><label class="check"><input type="checkbox" name="${name}" ${s[name] ? 'checked' : ''}> <span>${label}</span></label><div class="hint">${hint}</div></div>`;
+  view.innerHTML = `<form><div data-error></div>
+    <h2>${icon('calendar-check-fill', 'blue')} Input laporan harian</h2>
+    <div class="card"><div class="info-box">Laporan tanggal hari ini selalu bisa diisi. Pilihan di bawah berlaku untuk laporan baru; laporan yang sudah ada tetap bisa diubah.</div>
+      ${toggle('izin_backdate', 'Boleh isi laporan susulan (backdate)', 'Untuk hari yang lupa diisi.')}
+      ${toggle('izin_nextdate', 'Boleh isi laporan lebih awal (nextdate)', 'Untuk hari yang akan datang.')}</div>
+    <h2>${icon('whatsapp', 'green')} Bantuan di halaman Masuk</h2>
+    <div class="card">
+      ${field('wa_admin', 'Nomor WhatsApp admin', s.wa_admin, { type: 'tel', attrs: 'inputmode="tel" placeholder="081234567890"', hint: 'Nomor ini bisa dilihat siapa pun yang membuka halaman Masuk. Kosongkan untuk menyembunyikan logo WhatsApp.' })}
+      ${field('pesan_helpdesk', 'Pesan bantuan', s.pesan_helpdesk, { type: 'textarea', attrs: 'maxlength="200"', hint: 'Logo WhatsApp muncul di akhir pesan.' })}</div>
+    <button type="submit" class="btn block">Simpan</button></form>`;
+  const f = $('form', view);
+  bindForm(f, async () => {
+    const saved = await api('pengaturan.save', {
+      wa_admin: f.wa_admin.value, pesan_helpdesk: f.pesan_helpdesk.value,
+      izin_backdate: f.izin_backdate.checked, izin_nextdate: f.izin_nextdate.checked
+    });
+    f.wa_admin.value = saved.wa_admin;
+    f.pesan_helpdesk.value = saved.pesan_helpdesk;
+    toast('Pengaturan disimpan.');
+  });
+}, { guard: isSA });
+
 App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   const u = store.session.user;
   view.innerHTML = `<div class="menu">
     <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
-    <a class="card" href="#/profil">Profil Perusahaan<span aria-hidden="true">›</span></a>
-    ${isSA() ? '<a class="card" href="#/user">Manajemen User<span aria-hidden="true">›</span></a><a class="card" href="#/audit">Audit Log<span aria-hidden="true">›</span></a>' : ''}
-    <button type="button" class="btn alt danger block" data-logout>Keluar</button></div>`;
+    ${menuLink('#/profil', 'building-fill', 'blue', 'Profil Perusahaan')}
+    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
+    <button type="button" class="btn alt danger block" data-logout>${icon('box-arrow-right')} Keluar</button></div>`;
   $('[data-logout]', view).addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
@@ -269,8 +278,8 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   });
 });
 
-const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Nomor dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil' };
-const AKSI = { create: '➕ Tambah', update: '✏️ Ubah', delete: '🗑️ Hapus' };
+const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil' };
+const AKSI = { create: `${icon('plus-circle-fill', 'green')} Tambah`, update: `${icon('pencil-fill', 'blue')} Ubah`, delete: `${icon('trash-fill', 'red')} Hapus` };
 
 App.route(/^\/audit$/, 'Audit Log', 'lainnya', async (view) => {
   view.innerHTML = skeleton();

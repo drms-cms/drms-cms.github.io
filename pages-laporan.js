@@ -1,6 +1,7 @@
-// Laporan Harian: daftar, wizard 3 langkah, detail, foto, dan S-Curve.
+// Laporan Harian: pilih proyek & hari, form 2 langkah, daftar, detail, foto, dan S-Curve.
 
-const CUACA = { Cerah: '☀️', Mendung: '⛅', Hujan: '🌧️' };
+const CUACA = { Cerah: ['sun-fill', 'amber'], Mendung: ['cloud-sun-fill', 'gray'], Hujan: ['cloud-rain-heavy-fill', 'blue'] };
+const cuacaIcon = (v) => icon(...CUACA[v]);
 const WAKTU = [['cuaca_pagi', 'Pagi, 08.00–12.00'], ['cuaca_siang', 'Siang, 13.00–18.00'], ['cuaca_malam', 'Malam, 19.00–22.00']];
 
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
@@ -11,8 +12,9 @@ const numbered = (text) => lines(text).length ? `<ol>${lines(text).map((l) => `<
 
 function badgeHtml(b) {
   const [cls, label] = {
-    tambah: ['bad', `🔴 +${b.n} hari`], cepat: ['ok', `🟢 −${b.n} hari`], selesai: ['ok', '✅ Selesai'],
-    terlambat: ['warn', '⚠️ Terlambat'], berjalan: ['info', '▶️ Berjalan']
+    tambah: ['bad', `${icon('plus-circle-fill', 'red')} +${b.n} hari`], cepat: ['ok', `${icon('lightning-charge-fill', 'green')} −${b.n} hari`],
+    selesai: ['ok', `${icon('check-circle-fill', 'green')} Selesai`], terlambat: ['warn', `${icon('exclamation-triangle-fill', 'orange')} Terlambat`],
+    berjalan: ['info', `${icon('play-circle-fill', 'blue')} Berjalan`]
   }[b.kode];
   return `<span class="badge ${cls}">${label}</span>`;
 }
@@ -21,7 +23,7 @@ const badgeNote = (b, hari) => ({
   cepat: `Pekerjaan selesai ${b.n} hari lebih cepat dari jadwal. Laporan harian dihentikan di hari ke-${hari}. Perencanaan tidak diubah.`
 }[b.kode] || '');
 
-const selisih = (c) => `<span class="${c < 0 ? 'minus' : 'plus'}">${c < 0 ? '▼ −' : c > 0 ? '▲ +' : '● '}${fmtNum(Math.abs(c) / 100)}</span>`;
+const selisih = (c) => `<span class="${c < 0 ? 'minus' : 'plus'}">${c < 0 ? `${icon('caret-down-fill')} −` : c > 0 ? `${icon('caret-up-fill')} +` : `${icon('check-lg')} `}${fmtNum(Math.abs(c) / 100)}</span>`;
 
 // Tabel progres; di layar sempit CSS mengubah tiap baris menjadi kartu.
 function progressTable(rows, editable) {
@@ -74,12 +76,15 @@ async function drawCurve(box, kurva, aktual = kurva.aktual) {
   if (!box.isConnected) return;
   box._chart?.destroy();
   box.innerHTML = '<canvas role="img" aria-label="Grafik S-Curve rencana dan aktual per hari"></canvas>';
-  const line = (label, data, color, extra) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, spanGaps: false, ...extra });
+  const line = (label, data, color, extra) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, ...extra });
   box._chart = new Chart(box.firstChild, {
     type: 'line',
     data: {
       labels: kurva.rencana.map((_, d) => d),
-      datasets: [line('Rencana', kurva.rencana, '#2563EB', { pointRadius: 0 }), line('Aktual', aktual, '#F97316', { pointRadius: 3 })]
+      datasets: [line('Rencana', kurva.rencana, '#2563EB', { pointRadius: 0 }), line('Aktual', aktual, '#F97316', {
+        pointRadius: 3, spanGaps: true,
+        segment: { borderDash: (c) => (c.p1DataIndex - c.p0DataIndex > 1 ? [6, 4] : undefined) }
+      })]
     },
     options: {
       animation: false, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
@@ -126,8 +131,8 @@ async function compressPhoto(file) {
 
 const photoTile = (key, src, rot, extra = '', actions = true) => `<figure data-photo="${esc(key)}">
   <div class="thumb">${src ? `<img src="${src}" alt="Foto dokumentasi" style="transform:rotate(${rot}deg)">` : '<div class="skeleton"></div>'}</div>
-  ${extra}${actions ? `<div class="row"><button type="button" class="icon-btn" data-rotate aria-label="Putar 90 derajat">⟳</button>
-  <button type="button" class="icon-btn" data-drop aria-label="Hapus foto">✕</button></div>` : ''}</figure>`;
+  ${extra}${actions ? `<div class="row"><button type="button" class="icon-btn" data-rotate aria-label="Putar 90 derajat">${icon('arrow-clockwise', 'blue')}</button>
+  <button type="button" class="icon-btn" data-drop aria-label="Hapus foto">${icon('trash-fill', 'red')}</button></div>` : ''}</figure>`;
 
 // Foto privat di Drive, jadi diambil lewat API satu per satu.
 async function loadPhotos(root, photos) {
@@ -209,9 +214,9 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
       <h3>${esc(d.judul_proyek)}</h3><div class="muted">${esc(d.nama_instansi)}</div>
       ${progressBar(d.aktual)}<div class="muted">Progres aktual ${fmtNum(d.aktual)}%</div></div>
     ${note ? `<div class="info-box">${esc(note)}</div>` : ''}
-    ${d.peringatan.map((w) => `<div class="info-box">ℹ️ ${esc(w)}</div>`).join('')}
+    ${d.peringatan.map((w) => `<div class="info-box">${icon('info-circle-fill', 'blue')} ${esc(w)}</div>`).join('')}
     <h2>Progres</h2>${progressTable(d.rows, false)}
-    <h2>Cuaca</h2><div class="card">${WAKTU.map(([k, l]) => `<div class="row"><span>${l}</span><strong>${d.header[k] ? `${CUACA[d.header[k]]} ${d.header[k]}` : '—'}</strong></div>`).join('')}</div>
+    <h2>Cuaca</h2><div class="card">${WAKTU.map(([k, l]) => `<div class="row"><span>${l}</span><strong>${d.header[k] ? `${cuacaIcon(d.header[k])} ${d.header[k]}` : '—'}</strong></div>`).join('')}</div>
     <h2>Aktivitas hari ini</h2><div class="card">${numbered(d.header.aktivitas_hari_ini)}</div>
     <h2>Aktivitas hari berikutnya</h2><div class="card">${numbered(d.header.aktivitas_besok)}</div>
     <h2>Dokumentasi</h2>${d.foto.length ? `<div class="photos">${d.foto.map((f) => photoTile(f.id_foto, '', f.rotasi, '', false)).join('')}</div>` : '<p class="muted">Tidak ada foto.</p>'}
@@ -235,7 +240,77 @@ const durationCard = (d) => `<div class="card">${[
 
 /* ---------- Wizard ---------- */
 
-App.route(/^\/laporan\/baru$/, 'Buat Laporan', 'beranda', (view) => stepOne(view));
+App.route(/^\/laporan\/baru$/, 'Buat Laporan', 'beranda', (view) => {
+  view.innerHTML = '<div data-drafts></div><p class="muted">Pilih proyek yang sedang berjalan.</p><div data-body></div>';
+  const box = $('[data-drafts]', view);
+  box.innerHTML = drafts.newOnes().map((d) => `<div class="info-box">${icon('pencil-square', 'orange')} Ada draft: <strong>${esc(d.judul)}</strong>, ${fmtDate(d.tanggal)}
+    <div class="actions"><button type="button" class="btn" data-resume="${esc(d.key)}">Lanjutkan</button>
+    <button type="button" class="btn alt danger" data-discard="${esc(d.key)}">Buang</button></div></div>`).join('');
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.discard) { drafts.remove(b.dataset.discard); b.closest('.info-box').remove(); return; }
+    const d = drafts.get(b.dataset.resume);
+    location.hash = `#/laporan/proyek/${d.id_perencanaan}/${d.tanggal}`;
+  });
+  listView($('[data-body]', view), {
+    action: 'laporan.proyek',
+    placeholder: 'Cari judul proyek atau instansi…',
+    empty: ['Tidak ada proyek yang sedang berjalan.', 'Proyek tampil di sini setelah tanggal mulai bekerja tiba dan progresnya belum 100%.'],
+    card: (p) => `<a class="card" href="#/laporan/proyek/${encodeURIComponent(p.id)}">
+      <div class="row"><h3>${icon('kanban-fill', 'blue')} ${esc(p.judul_proyek)}</h3>${icon('chevron-right', 'gray')}</div>
+      <div class="muted">${esc(p.nama_instansi)} · Hari ke-${p.hari_ke} dari ${p.total_durasi}</div>
+      ${progressBar(p.aktual)}<div class="muted">Progres aktual ${fmtNum(p.aktual)}%</div>
+      ${p.sudah_hari_ini ? `<span class="badge ok">${icon('check-circle-fill', 'green')} Hari ini sudah diisi</span>`
+        : `<span class="badge warn">${icon('hourglass-split', 'orange')} Hari ini belum diisi</span>`}</a>`
+  });
+});
+
+// Kartu per hari: hijau = sudah diisi, putih = belum.
+App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async (view, idProyek) => {
+  const state = { page: 0, pageSize: 10 };
+  let rows = [];
+  view.innerHTML = `<div data-head></div><div data-list>${skeleton()}</div>`;
+  const list = $('[data-list]', view);
+
+  async function load() {
+    list.innerHTML = skeleton();
+    try {
+      const data = await api('laporan.hari', { id_perencanaan: idProyek, ...state });
+      if (!list.isConnected) return;
+      state.page = data.page;
+      rows = data.rows;
+      $('[data-head]', view).innerHTML = `<div class="card"><h3>${esc(data.proyek.judul_proyek)}</h3>
+        <div class="muted">${esc(data.proyek.nama_instansi)} · ${data.proyek.terisi} hari sudah diisi</div>
+        <div class="legend"><span><i class="swatch filled"></i> Sudah diisi</span><span><i class="swatch"></i> Belum diisi</span></div></div>`;
+      const draftDates = new Set(drafts.newOnes().filter((d) => d.id_perencanaan === idProyek).map((d) => d.tanggal));
+      list.innerHTML = rows.map((d, n) => {
+        const status = d.id ? `${icon('check-circle-fill', 'green')} Sudah diisi · ${fmtNum(d.aktual)}%`
+          : d.terkunci ? `${icon('lock-fill', 'gray')} ${esc(d.terkunci)}`
+          : draftDates.has(d.tanggal) ? `${icon('pencil-square', 'orange')} Draft belum disimpan` : `${icon('circle', 'gray')} Belum diisi`;
+        return `<button type="button" class="card day-card ${d.id ? 'filled' : ''}" data-n="${n}" ${d.terkunci ? 'disabled' : ''}>
+          <span class="row"><strong>Hari ke-${d.hari_ke}</strong>${d.hari_ini ? '<span class="badge info">Hari ini</span>' : ''}</span>
+          <span>${fmtDate(d.tanggal)}</span><span class="muted">${status}</span></button>`;
+      }).join('') + pager(data);
+    } catch (err) {
+      list.innerHTML = errorBox(err.message) + '<button type="button" class="btn alt" data-retry>Coba lagi</button>';
+    }
+  }
+
+  list.addEventListener('change', (e) => {
+    if (e.target.matches('[data-size]')) { state.pageSize = Number(e.target.value); state.page = 0; load(); }
+  });
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.matches('[data-prev]')) { state.page--; load(); return; }
+    if (b.matches('[data-next]')) { state.page++; load(); return; }
+    if (b.matches('[data-retry]')) { load(); return; }
+    const d = rows[b.dataset.n];
+    location.hash = d.id ? `#/laporan/${d.id}/ubah` : `#/laporan/proyek/${idProyek}/${d.tanggal}`;
+  });
+  await load();
+});
 
 App.route(/^\/laporan\/(LAP-[\w-]+)\/ubah$/, 'Ubah Laporan', 'beranda', async (view, id) => {
   view.innerHTML = skeleton();
@@ -243,63 +318,25 @@ App.route(/^\/laporan\/(LAP-[\w-]+)\/ubah$/, 'Ubah Laporan', 'beranda', async (v
   if (view.isConnected) wizard(view, data, { id, baru: false });
 });
 
-function stepOne(view) {
-  const saved = drafts.newOnes();
-  view.innerHTML = `
-    ${saved.map((d) => `<div class="info-box">📝 Ada draft: <strong>${esc(d.judul)}</strong>, ${fmtDate(d.tanggal)}
-      <div class="actions"><button type="button" class="btn" data-resume="${esc(d.key)}">Lanjutkan</button>
-      <button type="button" class="btn alt danger" data-discard="${esc(d.key)}">Buang</button></div></div>`).join('')}
-    <form class="card"><div class="hint">Langkah 1 dari 3 · Proyek dan tanggal</div><div data-error></div>
-      ${field('tanggal', 'Tanggal laporan', todayIso(), { type: 'date' })}
-      <div data-picker></div><div data-summary></div>
-      <button type="submit" class="btn block">Lanjut</button></form>
-    <p style="text-align:center"><a href="#/laporan">Lihat semua laporan</a></p>`;
-  const f = $('form', view);
-  let chosen = null;
-  const summary = () => {
-    const box = $('[data-summary]', f);
-    if (!chosen || !f.tanggal.value) { box.innerHTML = ''; return; }
-    if (!chosen.tanggal_mulai_kerja) { box.innerHTML = errorBox('Lengkapi dulu tanggal mulai & durasi di perencanaan.'); return; }
-    const hari = Math.round((Date.parse(f.tanggal.value) - Date.parse(chosen.tanggal_mulai_kerja)) / 86400000) + 1;
-    box.innerHTML = `<div class="muted" style="margin-bottom:12px">Total ${chosen.total_durasi} hari · Mulai ${fmtDate(chosen.tanggal_mulai_kerja)}<br>
-      Hari ke-${hari} · Sisa waktu ${chosen.total_durasi - hari} hari</div>`;
-  };
-  const getProject = projectPicker($('[data-picker]', f), null, (p) => { chosen = p; summary(); });
-  bindDates(f);
-  f.tanggal.addEventListener('input', summary);
-  summary();
+App.route(/^\/laporan\/proyek\/([\w-]+)\/(\d{4}-\d{2}-\d{2})$/, 'Buat Laporan', 'beranda', async (view, idProyek, tanggal) => {
+  view.innerHTML = skeleton();
+  await openReport(view, idProyek, tanggal);
+});
 
-  const open = async (idProject, tanggal, key) => {
-    const draft = key ? drafts.get(key) : null;
-    const id = draft?.id ?? newId('LAP');
-    // Bila simpan sebelumnya sampai ke server tetapi balasannya putus, lanjutkan sebagai ubah.
-    let data;
-    try {
-      data = await api('laporan.prepare', { id_perencanaan: idProject, tanggal });
-    } catch (err) {
-      if (err.code !== 'DUPLICATE') throw err;
-      if (draft && err.field === draft.id) data = await api('laporan.prepare', { id: draft.id });
-      else {
-        $('[data-error]', f).innerHTML = `${errorBox(err.message)}<a class="btn alt block" href="#/laporan/${encodeURIComponent(err.field)}">Buka laporan</a>`;
-        return;
-      }
-    }
-    if (view.isConnected) wizard(view, data, { id, baru: true });
-  };
-  bindForm(f, async () => {
-    const idProject = getProject();
-    if (!idProject) throw Object.assign(new Error('Pilih proyek dari daftar.'), { field: 'id_perencanaan' });
-    const match = drafts.newOnes().find((d) => d.id_perencanaan === idProject && d.tanggal === f.tanggal.value);
-    await open(idProject, f.tanggal.value, match?.key);
-  });
-  view.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-resume], [data-discard]');
-    if (!b) return;
-    if (b.dataset.discard) { drafts.remove(b.dataset.discard); b.closest('.info-box').remove(); return; }
-    const d = drafts.get(b.dataset.resume);
-    try { await open(d.id_perencanaan, d.tanggal, b.dataset.resume); }
-    catch (err) { toast(err.message); }
-  });
+// Buka form laporan baru untuk satu proyek & tanggal (memulihkan draft bila ada).
+async function openReport(view, idProyek, tanggal) {
+  const draft = drafts.newOnes().find((d) => d.id_perencanaan === idProyek && d.tanggal === tanggal);
+  const id = draft?.id ?? newId('LAP');
+  let data;
+  try {
+    data = await api('laporan.prepare', { id_perencanaan: idProyek, tanggal });
+  } catch (err) {
+    if (err.code !== 'DUPLICATE') throw err;
+    // Simpan sebelumnya sampai ke server tetapi balasannya putus: lanjutkan sebagai ubah.
+    if (draft && err.field === draft.id) data = await api('laporan.prepare', { id: draft.id });
+    else { drafts.remove(id); location.replace(`#/laporan/${err.field}/ubah`); return; }
+  }
+  if (view.isConnected) wizard(view, data, { id, baru: true });
 }
 
 function wizard(view, data, { id, baru }) {
@@ -312,25 +349,25 @@ function wizard(view, data, { id, baru }) {
   let isNew = baru && !data.header;
   let step = 2;
 
-  const weather = ([name, label]) => `<div class="field"><label for="f-${name}">${CUACA[h[name]] ?? '🌤️'} ${label} WIB</label>
-    <select id="f-${name}" name="${name}"><option value="">— belum diisi —</option>
-    ${Object.entries(CUACA).map(([v, icon]) => `<option value="${v}" ${h[name] === v ? 'selected' : ''}>${icon} ${v}</option>`).join('')}</select></div>`;
+  const weather = ([name, label]) => `<fieldset class="field weather"><legend>${label} WIB</legend>
+    ${['', ...Object.keys(CUACA)].map((v) => `<label><input type="radio" name="${name}" value="${v}" ${(h[name] || '') === v ? 'checked' : ''}>
+      <span>${v ? cuacaIcon(v) : icon('dash-circle', 'gray')}${v || 'Kosong'}</span></label>`).join('')}</fieldset>`;
   const activity = (name, label) => `${field(name, label, h[name], { type: 'textarea', attrs: 'maxlength="5000"', hint: 'Satu baris = satu poin.' })}
     <div class="preview" data-preview="${name}"></div>`;
 
   view.innerHTML = `<form>
     <div class="card"><div class="hint" data-step-label></div><h3>${esc(data.judul_proyek)}</h3>
       <div class="muted">${fmtDate(data.tanggal)} · Hari ke-${data.hari_ke} · Sisa waktu ${data.sisa_waktu} hari</div></div>
-    ${draft ? '<div class="info-box">📝 Draft di perangkat ini dipulihkan. Foto perlu dipilih ulang.<div class="actions"><button type="button" class="btn alt" data-reset>Buang draft</button></div></div>' : ''}
-    ${data.peringatan.map((w) => `<div class="info-box">ℹ️ ${esc(w)}</div>`).join('')}
+    ${draft ? `<div class="info-box">${icon('pencil-square', 'orange')} Draft di perangkat ini dipulihkan. Foto perlu dipilih ulang.<div class="actions"><button type="button" class="btn alt" data-reset>Buang draft</button></div></div>` : ''}
+    ${data.peringatan.map((w) => `<div class="info-box">${icon('info-circle-fill', 'blue')} ${esc(w)}</div>`).join('')}
     <div data-error></div>
     <section data-step="2"><h2>Progres</h2>${progressTable(rows, true)}<h2>Cuaca</h2><div class="card">${WAKTU.map(weather).join('')}</div></section>
     <section data-step="3" hidden>
       <h2>Aktivitas</h2><div class="card">${activity('aktivitas_hari_ini', 'Aktivitas hari ini')}${activity('aktivitas_besok', 'Aktivitas hari berikutnya')}</div>
       <h2>Dokumentasi</h2><div class="card">
         <div class="actions" style="margin-top:0">
-          <label class="btn">📷 Ambil Foto<input type="file" accept="image/*" capture="environment" class="visually-hidden" data-file></label>
-          <label class="btn alt">🖼️ Pilih dari Galeri<input type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple class="visually-hidden" data-file></label></div>
+          <label class="btn">${icon('camera-fill')} Ambil Foto<input type="file" accept="image/*" capture="environment" class="visually-hidden" data-file></label>
+          <label class="btn alt">${icon('images')} Pilih dari Galeri<input type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple class="visually-hidden" data-file></label></div>
         <div data-photo-status aria-live="polite"></div><div class="photos" data-photos></div></div>
       <h2>Durasi proyek</h2>${durationCard(data)}
       <h2>S-Curve</h2><div class="card chart" data-chart></div>
@@ -376,10 +413,9 @@ function wizard(view, data, { id, baru }) {
   function show(n) {
     step = n;
     $$('[data-step]', form).forEach((s) => { s.hidden = Number(s.dataset.step) !== n; });
-    $('[data-step-label]', form).textContent = n === 2 ? 'Langkah 2 dari 3 · Progres dan cuaca' : 'Langkah 3 dari 3 · Aktivitas dan dokumentasi';
+    $('[data-step-label]', form).textContent = n === 2 ? 'Langkah 1 dari 2 · Progres dan cuaca' : 'Langkah 2 dari 2 · Aktivitas dan dokumentasi';
     $('[data-next]', form).hidden = n !== 2;
     $('.sticky button[type=submit]', form).hidden = n !== 3;
-    $('[data-prev]', form).hidden = n === 2 && !baru;
     window.scrollTo(0, 0);
     if (n === 3) curveNow();
   }
@@ -421,10 +457,6 @@ function wizard(view, data, { id, baru }) {
       r.hari_ini = parseNum(e.target.value) || 0;
       refreshRow(r);
     } else if (e.target.tagName === 'TEXTAREA') preview();
-    else if (e.target.tagName === 'SELECT') {
-      const label = $(`label[for="${e.target.id}"]`, form);
-      label.textContent = `${CUACA[e.target.value] ?? '🌤️'} ${WAKTU.find((w) => w[0] === e.target.name)[1]} WIB`;
-    }
   });
 
   /* Foto */
@@ -432,7 +464,7 @@ function wizard(view, data, { id, baru }) {
   const status = $('[data-photo-status]', form);
   function drawPhotos() {
     grid.innerHTML = existing.map((f) => photoTile(f.id_foto, f.src, f.rotasi)).join('')
-      + queue.map((q) => photoTile(q.id, q.src, q.rotasi, `<div class="hint">${q.error ? '⚠️ Gagal diunggah' : 'Belum diunggah'}</div>`)).join('');
+      + queue.map((q) => photoTile(q.id, q.src, q.rotasi, `<div class="hint">${q.error ? `${icon('exclamation-triangle-fill', 'red')} Gagal diunggah` : 'Belum diunggah'}</div>`)).join('');
   }
   drawPhotos();
   loadPhotos(grid, existing);
@@ -489,6 +521,7 @@ function wizard(view, data, { id, baru }) {
         existing.push({ id_foto: q.id, nama_file: q.nama, rotasi: q.rotasi, src: q.src });
       } catch (err) {
         q.error = `Gagal mengunggah foto ${n}. ${err.message}`;
+        if (err.code === 'DRIVE_FULL') { refreshBell(true); drawPhotos(); break; }
       }
       drawPhotos();
     }
@@ -506,15 +539,16 @@ function wizard(view, data, { id, baru }) {
     try { checkProgress(); saveDraft(); show(3); }
     catch (err) { box.innerHTML = errorBox(err.message); $(`[name="${err.field}"]`, form).focus(); }
   });
+  const toDays = () => { location.hash = `#/laporan/proyek/${data.id_perencanaan}`; };
   $('[data-prev]', form).addEventListener('click', () => {
     if (step === 3) { show(2); return; }
     saveDraft();
-    stepOne(replaceView(view));
+    toDays();
   });
   $('[data-reset]', form)?.addEventListener('click', () => {
     done = true;
     drafts.remove(key);
-    if (baru) stepOne(replaceView(view)); else App.render();
+    if (baru) toDays(); else App.render();
   });
   // Enter di kolom angka tidak boleh langsung menyimpan.
   form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });

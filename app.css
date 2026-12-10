@@ -140,3 +140,47 @@ label.btn:focus-within { outline: 3px solid #93C5FD; }
 main:has(.plan) { max-width: 1040px; }
 .row > strong:last-child { margin-left: auto; }
 .stats .badge { border-radius: 8px; padding: 2px 6px; }
+
+/* Ikon berwarna */
+.c-blue { color: #2563EB; } .c-green { color: #16A34A; } .c-orange { color: #EA580C; } .c-red { color: #DC2626; }
+.c-amber { color: #D97706; } .c-purple { color: #7C3AED; } .c-teal { color: #0D9488; } .c-gray { color: #64748B; }
+.nav i { font-size: 1.35rem; line-height: 1.3; }
+.nav .nav-main i { color: #fff; }
+.menu .card > span { display: flex; align-items: center; gap: 12px; }
+.menu .card > span .bi { font-size: 1.4rem; }
+.appbar .bell { margin-left: auto; position: relative; }
+#bell-count { position: absolute; top: 2px; right: 2px; min-width: 18px; border-radius: 99px; background: var(--bahaya); color: #fff; font: 700 12px/18px sans-serif; }
+
+/* Halaman Masuk & Pengaturan */
+.helpdesk { text-align: center; }
+.wa { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; vertical-align: middle; font-size: 1.7rem; color: #16A34A; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
+.check input { flex: none; }
+
+/* Cuaca */
+.weather { border: 0; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.weather legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.weather label { position: relative; }
+.weather input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.weather span { display: flex; flex-direction: column; align-items: center; min-height: 56px; justify-content: center; border: 1px solid var(--garis); border-radius: 8px; font-size: .8rem; }
+.weather span i { font-size: 1.4rem; }
+.weather input:checked + span { border: 2px solid var(--primer); background: #EFF6FF; font-weight: 700; }
+.weather input:focus-visible + span { outline: 3px solid #93C5FD; }
+
+/* Kartu hari */
+.day-card { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 1px solid var(--garis); font: inherit; color: inherit; cursor: pointer; }
+.day-card .row { width: 100%; }
+.day-card.filled { background: #BBF7D0; border-color: #16A34A; }
+.day-card.filled .muted { color: #14532D; }
+.day-card.filled .c-green { color: #166534; }
+.day-card:disabled { cursor: not-allowed; border-style: dashed; }
+.legend { display: flex; gap: 16px; margin-top: 8px; font-size: .85rem; }
+.swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--garis); border-radius: 4px; background: #fff; vertical-align: -2px; }
+.swatch.filled { background: #BBF7D0; border-color: #16A34A; }
+
+/* Judul Tabel Perencanaan: 2x ukuran nama proyek */
+.plan-title h2 { font-size: 2rem; font-weight: 700; text-transform: uppercase; margin: 0 0 4px; }
+
+.btn { gap: 8px; }
+.menu .btn { justify-content: center; gap: 8px; }
+.day-card strong:last-child { margin-left: 0; }

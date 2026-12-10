@@ -51,7 +51,7 @@ App.route(/^\/perencanaan\/([\w-]+)$/, 'Detail Perencanaan', 'perencanaan', asyn
     <div class="actions">
       ${canEdit() ? `<a class="btn" href="#/perencanaan/${encodeURIComponent(id)}/ubah">Ubah</a>` : ''}
       ${isSA() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}
-      ${unlock ? '<button type="button" class="btn alt" data-unlock>🔓 Buka kunci laporan</button>' : ''}</div>`;
+      ${unlock ? `<button type="button" class="btn alt" data-unlock>${icon('unlock-fill', 'orange')} Buka kunci laporan</button>` : ''}</div>`;
   $('[data-unlock]', view)?.addEventListener('click', async () => {
     if (!await confirmSheet('Buka kunci laporan?', `Proyek sudah 100% di hari ke-${h.selesai_hari_ke}. Setelah dibuka, Superadmin bisa membuat laporan sesudah tanggal itu. Tercatat di audit log.`, 'Ya, buka kunci')) return;
     try { await api('perencanaan.unlockDailyReport', { id }); toast('Kunci laporan dibuka.'); App.render(); }
@@ -98,7 +98,7 @@ function planTable({ judul, instansi, mulai, items, logo }) {
     ? `<img src="${logo.data}" alt="Logo ${esc(logo.nama_pt || 'perusahaan')}">`
     : `<span class="muted">${esc(logo.nama_pt || 'Logo PT belum diunggah')}</span>`;
   return `<div class="card plan">
-    <div class="plan-head"><div class="plan-title"><h3>${esc(judul || 'Judul proyek')}</h3><h3>${esc(instansi || 'Nama instansi')}</h3></div><div class="plan-logo">${brand}</div></div>
+    <div class="plan-head"><div class="plan-title"><h2>SCHEDULE &amp; KURVA S</h2><h3>${esc(judul || 'Judul proyek')}</h3><h3>${esc(instansi || 'Nama instansi')}</h3></div><div class="plan-logo">${brand}</div></div>
     <p><strong>Tanggal mulai bekerja: ${mulai ? shortDate(mulai, true) : '—'}</strong></p>
     <div class="plan-scroll" tabindex="0" role="region" aria-label="Tabel perencanaan, geser ke samping untuk melihat semua hari">
       <table>
@@ -126,7 +126,7 @@ function projectForm(view, data) {
     </div>
     <h2>Pekerjaan</h2>
     <div data-items></div>
-    <button type="button" class="btn alt block" data-add style="margin-bottom:12px">＋ Tambah Pekerjaan</button>
+    <button type="button" class="btn alt block" data-add style="margin-bottom:12px">${icon('plus-lg')} Tambah Pekerjaan</button>
     <div class="card"><div class="grid2">
       ${field('tanggal_mulai_kerja', 'Tanggal mulai bekerja', h.tanggal_mulai_kerja, { type: 'date' })}
       ${field('total_durasi', 'Total durasi (hari)', '', { attrs: 'readonly' })}
@@ -135,7 +135,7 @@ function projectForm(view, data) {
     <div class="sticky"><div style="flex-direction:column">
       <div class="total" data-total aria-live="polite"></div>
       <div class="buttons"><button type="button" class="btn alt" data-cancel>Batal</button>
-        <button type="button" class="btn alt" data-show>Preview</button>
+        <button type="button" class="btn alt" data-show>${icon('eye-fill')} Preview</button>
         <button type="submit" class="btn">Simpan</button></div></div></div>
   </form>`;
   view.style.paddingBottom = '230px';
@@ -149,9 +149,9 @@ function projectForm(view, data) {
     box.innerHTML = items.map((it, n) => `
       <fieldset class="card" data-row="${n}" style="border:0">
         <div class="row"><strong>Pekerjaan ${n + 1}</strong><div class="row">
-          <button type="button" class="icon-btn" data-up aria-label="Naikkan pekerjaan ${n + 1}" ${n === 0 ? 'disabled' : ''}>↑</button>
-          <button type="button" class="icon-btn" data-down aria-label="Turunkan pekerjaan ${n + 1}" ${n === items.length - 1 ? 'disabled' : ''}>↓</button>
-          <button type="button" class="icon-btn" data-remove aria-label="Hapus pekerjaan ${n + 1}" ${items.length === 1 ? 'disabled' : ''}>✕</button></div></div>
+          <button type="button" class="icon-btn" data-up aria-label="Naikkan pekerjaan ${n + 1}" ${n === 0 ? 'disabled' : ''}>${icon('arrow-up', 'blue')}</button>
+          <button type="button" class="icon-btn" data-down aria-label="Turunkan pekerjaan ${n + 1}" ${n === items.length - 1 ? 'disabled' : ''}>${icon('arrow-down', 'blue')}</button>
+          <button type="button" class="icon-btn" data-remove aria-label="Hapus pekerjaan ${n + 1}" ${items.length === 1 ? 'disabled' : ''}>${icon('trash-fill', 'red')}</button></div></div>
         ${field(`items.${n}.nama_pekerjaan`, 'Nama pekerjaan', it.nama_pekerjaan, { attrs: 'data-k="nama_pekerjaan"' })}
         <div class="grid2">
           ${field(`items.${n}.bobot`, 'Bobot (%)', it.bobot, { attrs: 'data-k="bobot" inputmode="decimal"' })}
@@ -183,7 +183,7 @@ function projectForm(view, data) {
     form.total_durasi.value = last || '';
     const total = $('[data-total]', form);
     const ok = cents === 10000;
-    total.textContent = `${ok ? '✅' : '⚠️'} Total bobot: ${fmtNum(cents / 100)}% dari 100%`;
+    total.innerHTML = `${ok ? icon('check-circle-fill', 'green') : icon('exclamation-triangle-fill', 'red')} Total bobot: ${fmtNum(cents / 100)}% dari 100%`;
     total.className = `total ${ok ? 'ok' : 'bad'}`;
     if (!preview.hidden) drawPreview();
   }
