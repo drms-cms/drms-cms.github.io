@@ -184,3 +184,11 @@ main:has(.plan) { max-width: 1040px; }
 .btn { gap: 8px; }
 .menu .btn { justify-content: center; gap: 8px; }
 .day-card strong:last-child { margin-left: 0; }
+
+.guide summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.guide ol { padding-left: 20px; margin: 8px 0; }
+.guide li { margin-bottom: 10px; }
+.guide li .btn { display: flex; margin-top: 6px; }
+.guide textarea { width: 100%; font-family: monospace; font-size: .75rem; }
+.card > .btn.block + .btn.block { margin-top: 8px; }
+.card > .row h3 { overflow-wrap: anywhere; }

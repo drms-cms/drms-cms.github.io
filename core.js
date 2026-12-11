@@ -138,7 +138,7 @@ function pager({ page, pageSize, total, rows }) {
 function listView(view, { action, placeholder, card, empty, addHref, addLabel, onClick, filters = '', params = () => ({}) }) {
   const state = { q: '', page: 1, pageSize: 10 };
   view.innerHTML = `
-    <input class="search" type="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
+    <input class="search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
     ${filters}
     <div data-list></div>
     ${addHref ? `<div class="sticky"><div><a class="btn block" href="${addHref}">${icon('plus-lg')} ${esc(addLabel)}</a></div></div>` : ''}`;
@@ -170,8 +170,10 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
   let timer;
   $('.search', view).addEventListener('input', (e) => {
     clearTimeout(timer);
-    timer = setTimeout(() => { state.q = e.target.value.trim(); state.page = 1; load(); }, 400);
+    // Keyboard HP kadang mengirim 'input' tanpa perubahan saat ditutup; jangan muat ulang daftar.
+    timer = setTimeout(() => { const q = e.target.value.trim(); if (q === state.q) return; state.q = q; state.page = 1; load(); }, 400);
   });
+  $('.search', view).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   list.addEventListener('change', (e) => {
     if (e.target.matches('[data-size]')) { state.pageSize = Number(e.target.value); state.page = 1; load(); }
   });

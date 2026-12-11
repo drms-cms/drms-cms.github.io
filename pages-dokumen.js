@@ -5,7 +5,7 @@ const projectLabel = (p) => `${p.judul_proyek} — ${p.nama_instansi} — ${fmtD
 // Combobox dengan pencarian di server; hasil dipilih ke input tersembunyi id_perencanaan.
 function projectPicker(root, selected, onChange = () => {}) {
   root.innerHTML = `<div class="field"><label for="f-proyek">Proyek / Perencanaan</label>
-    <input id="f-proyek" name="id_perencanaan" type="search" autocomplete="off" placeholder="Ketik nama proyek atau instansi…">
+    <input id="f-proyek" name="id_perencanaan" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Ketik nama proyek atau instansi…">
     <div class="options" data-options hidden></div><div data-chosen></div></div>`;
   const input = $('input', root);
   const options = $('[data-options]', root);
@@ -44,17 +44,30 @@ function projectPicker(root, selected, onChange = () => {}) {
     clearTimeout(timer);
     timer = setTimeout(() => search(input.value.trim()), 350);
   });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') options.hidden = true; });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') options.hidden = true;
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+  });
   options.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-n]');
     if (!btn) return;
     const p = rows[btn.dataset.n];
     value = p.id;
+    clearTimeout(timer);
+    seq++;
     options.hidden = true;
+    input.blur();
     show(p);
     onChange(p);
   });
-  root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) options.hidden = true; });
+  // Safari/iPhone tidak memberi fokus ke tombol yang diketuk, jadi daftar tidak boleh ditutup
+  // saat kolom kehilangan fokus. Tutup hanya bila pengguna mengetuk di luar, atau pindah dengan Tab.
+  const outside = (e) => {
+    if (!root.isConnected) document.removeEventListener('pointerup', outside);
+    else if (!root.contains(e.target)) options.hidden = true;
+  };
+  document.addEventListener('pointerup', outside);
+  root.addEventListener('focusout', (e) => { if (e.relatedTarget && !root.contains(e.relatedTarget)) options.hidden = true; });
   if (selected) show(selected);
   return () => value;
 }
