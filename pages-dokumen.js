@@ -41,6 +41,9 @@ function projectPicker(root, selected, onChange = () => {}) {
     value = '';
     chosen.innerHTML = '';
     onChange(null);
+    rows = [];
+    options.hidden = false;
+    options.innerHTML = '<div class="hint" style="padding:12px">Mencari…</div>';
     clearTimeout(timer);
     timer = setTimeout(() => search(input.value.trim()), 350);
   });

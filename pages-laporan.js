@@ -77,6 +77,8 @@ async function drawCurve(box, kurva, aktual = kurva.aktual) {
   box._chart?.destroy();
   box.innerHTML = '<canvas role="img" aria-label="Grafik S-Curve rencana dan aktual per hari"></canvas>';
   const line = (label, data, color, extra) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, ...extra });
+  Chart.defaults.color = theme.dark ? '#CBD5E1' : '#475569';
+  Chart.defaults.borderColor = theme.dark ? '#334155' : '#E2E8F0';
   box._chart = new Chart(box.firstChild, {
     type: 'line',
     data: {
@@ -222,7 +224,7 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
     <h2>Dokumentasi</h2>${d.foto.length ? `<div class="photos">${d.foto.map((f) => photoTile(f.id_foto, '', f.rotasi, '', false)).join('')}</div>` : '<p class="muted">Tidak ada foto.</p>'}
     <h2>Durasi proyek</h2>${durationCard(d)}
     <h2>S-Curve</h2><div class="card chart" data-chart></div>
-    <div class="actions"><a class="btn" href="#/laporan/${encodeURIComponent(id)}/ubah">Ubah</a>
+    <div class="actions"><a class="btn" href="#/cetak/${encodeURIComponent(id)}">${icon('printer-fill')} Cetak / unduh</a><a class="btn alt" href="#/laporan/${encodeURIComponent(id)}/ubah">Ubah</a>
       ${canEdit() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}</div>`;
   drawCurve($('[data-chart]', view), d.kurva);
   loadPhotos(view, d.foto);

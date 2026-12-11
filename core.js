@@ -17,6 +17,14 @@ const parseNum = (s) => {
 // Bootstrap Icons berwarna; tanpa warna = ikut warna teks (mis. di tombol biru).
 const icon = (name, color = '') => `<i class="bi bi-${name}${color ? ` c-${color}` : ''}" aria-hidden="true"></i>`;
 
+// Tampilan gelap disimpan di perangkat masing-masing; bawaan: terang.
+const theme = {
+  get dark() { try { return localStorage.getItem('tema') === 'gelap'; } catch { return false; } },
+  set dark(on) { try { localStorage.setItem('tema', on ? 'gelap' : 'terang'); } catch { /* tetap diterapkan */ } this.apply(on); },
+  apply(on = this.dark) { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }
+};
+theme.apply();
+
 const store = {
   get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
   set session(v) { v ? sessionStorage.setItem('sesi', JSON.stringify(v)) : sessionStorage.removeItem('sesi'); }

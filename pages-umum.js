@@ -75,7 +75,7 @@ const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><s
 
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}
+    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan')}
     <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}</div>`;
 });
 
@@ -270,8 +270,10 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   view.innerHTML = `<div class="menu">
     <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
     ${menuLink('#/profil', 'building-fill', 'blue', 'Profil Perusahaan')}
-    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
+    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
+    <div class="card"><label class="check"><input type="checkbox" data-dark ${theme.dark ? 'checked' : ''}> ${icon('moon-stars-fill', 'purple')} Mode gelap</label></div>
     <button type="button" class="btn alt danger block" data-logout>${icon('box-arrow-right')} Keluar</button></div>`;
+  $('[data-dark]', view).addEventListener('change', (e) => { theme.dark = e.target.checked; });
   $('[data-logout]', view).addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
@@ -280,7 +282,7 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   });
 });
 
-const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil', drive: 'Google Drive' };
+const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil', drive: 'Google Drive', kelengkapan: 'Kelengkapan proyek', template: 'Template laporan' };
 const AKSI = { create: `${icon('plus-circle-fill', 'green')} Tambah`, update: `${icon('pencil-fill', 'blue')} Ubah`, delete: `${icon('trash-fill', 'red')} Hapus` };
 
 App.route(/^\/audit$/, 'Audit Log', 'lainnya', async (view) => {

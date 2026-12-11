@@ -192,3 +192,63 @@ main:has(.plan) { max-width: 1040px; }
 .guide textarea { width: 100%; font-family: monospace; font-size: .75rem; }
 .card > .btn.block + .btn.block { margin-top: 8px; }
 .card > .row h3 { overflow-wrap: anywhere; }
+
+/* Kelengkapan Proyek */
+.section summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.line { border-top: 1px solid var(--garis); padding-top: 10px; }
+.line .field { margin-bottom: 8px; }
+.line .field label { display: block; font-weight: 600; }
+.line-qty { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 44px; gap: 8px; align-items: end; margin-bottom: 10px; }
+.line-qty .field { margin: 0; }
+.line-qty .icon-btn { min-height: 44px; }
+
+/* Template & Cetak */
+.choice { border: 0; padding: 0; margin: 0 0 12px; }
+.choice legend { font-weight: 600; padding: 0; }
+.check input[type="radio"] { width: 22px; min-height: 22px; flex: none; }
+.preset { width: 44px; height: 44px; border: 2px solid var(--garis); border-radius: 8px; cursor: pointer; }
+input[type="color"] { padding: 4px; height: 44px; }
+.paper-wrap { display: flex; justify-content: center; margin-bottom: 12px; }
+.paper { width: 100%; max-width: 360px; background: #fff; color: #0F172A; border: 1px solid #94A3B8; box-shadow: var(--bayang); font-size: .6rem; overflow: hidden; }
+.paper-head { display: flex; gap: 6px; align-items: center; border-bottom: 2px solid #0F172A; padding-bottom: 4px; }
+.paper-head strong { flex: 1; }
+.paper-head.kanan { flex-direction: row-reverse; }
+.paper-head img { max-width: 48px; max-height: 24px; }
+.paper-logo { border: 1px dashed #94A3B8; padding: 2px 6px; }
+.paper-title { text-align: center; font-weight: 700; margin: 6px 0; }
+.paper table { width: 100%; border-collapse: collapse; }
+.paper th, .paper td { border: 1px solid #94A3B8; padding: 1px 3px; }
+.paper-sign { display: flex; justify-content: space-around; margin-top: 28px; }
+
+/* Mode gelap */
+:root[data-theme="dark"] {
+  --primer: #2563EB; --sukses: #4ADE80; --bahaya: #DC2626;
+  --teks: #F1F5F9; --sekunder: #CBD5E1; --surface: #0B1220; --card: #16213A; --garis: #3B4A66;
+  --bayang: 0 1px 2px rgba(0,0,0,.4);
+  color-scheme: dark;
+}
+[data-theme="dark"] .btn.alt { color: #93C5FD; border-color: #60A5FA; }
+[data-theme="dark"] .btn.alt.danger { color: #FCA5A5; border-color: #F87171; }
+[data-theme="dark"] a:not(.btn):not(.card):not(.wa) { color: #93C5FD; }
+[data-theme="dark"] .nav a[aria-current="page"] { color: #93C5FD; }
+[data-theme="dark"] .sticky { background: rgba(11,18,32,.97); }
+[data-theme="dark"] .toast { background: #E2E8F0; color: #0F172A; }
+[data-theme="dark"] .sheet { background: var(--card); }
+[data-theme="dark"] .skeleton { background: linear-gradient(90deg, #16213A, #243352, #16213A); background-size: 200% 100%; }
+[data-theme="dark"] .error-box { background: #450A0A; color: #FECACA; border-color: #B91C1C; }
+[data-theme="dark"] .info-box { background: #172554; color: #DBEAFE; }
+[data-theme="dark"] .badge.ok { background: #14532D; color: #DCFCE7; }
+[data-theme="dark"] .badge.bad { background: #7F1D1D; color: #FEE2E2; }
+[data-theme="dark"] .badge.warn { background: #78350F; color: #FEF3C7; }
+[data-theme="dark"] .badge.info { background: #1E3A8A; color: #DBEAFE; }
+[data-theme="dark"] .badge .bi { color: inherit; }
+[data-theme="dark"] .minus { color: #FCA5A5; }
+[data-theme="dark"] .weather input:checked + span { background: #1E3A8A; }
+[data-theme="dark"] .day-card.filled { background: #14532D; border-color: #4ADE80; }
+[data-theme="dark"] .day-card.filled .muted, [data-theme="dark"] .day-card.filled .c-green { color: #DCFCE7; }
+[data-theme="dark"] .swatch { background: var(--card); }
+[data-theme="dark"] .swatch.filled { background: #14532D; border-color: #4ADE80; }
+[data-theme="dark"] .plan table, [data-theme="dark"] .plan th, [data-theme="dark"] .plan td { border-color: #64748B; }
+[data-theme="dark"] .plan td.sum { background: #7C2D12; }
+[data-theme="dark"] .plan-logo img, [data-theme="dark"] [data-logo] img { background: #fff; border-radius: 6px; padding: 4px; }
+[data-theme="dark"] img[alt="Logo DRMS"] { background: #fff; border-radius: 12px; padding: 6px; }
