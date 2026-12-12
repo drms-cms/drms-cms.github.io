@@ -92,7 +92,7 @@ function planTable({ judul, instansi, mulai, items, logo }) {
       perDay[d] += value;
       return `<td class="on">${pct(value)}</td>`;
     }).join('');
-    return `<tr><td class="no">${n + 1}</td><th scope="row" colspan="2" class="name">${esc(item.nama || '—')}</th>${cells}<td class="sum">${pct(bobot)}</td></tr>`;
+    return `<tr><td class="no c1">${n + 1}</td><th scope="row" colspan="2" class="name c23">${esc(item.nama || '—')}</th>${cells}<td class="sum">${pct(bobot)}</td></tr>`;
   }).join('');
   const brand = logo.data
     ? `<img src="${logo.data}" alt="Logo ${esc(logo.nama_pt || 'perusahaan')}">`
@@ -103,11 +103,11 @@ function planTable({ judul, instansi, mulai, items, logo }) {
     <div class="plan-scroll" tabindex="0" role="region" aria-label="Tabel perencanaan, geser ke samping untuk melihat semua hari">
       <table>
         <thead>
-          <tr><th rowspan="2" class="no">No</th><th rowspan="2">Nama pekerjaan</th><th>Hari ke</th>${columns.map((d) => `<th class="day">${d}</th>`).join('')}<th rowspan="2">Total bobot per pekerjaan</th></tr>
-          <tr><th>Tanggal</th>${columns.map((d) => `<th class="day">${mulai ? shortDate(addDays(mulai, d - 1)) : ''}</th>`).join('')}</tr>
+          <tr><th rowspan="2" class="no c1">No</th><th rowspan="2" class="c2">Nama pekerjaan</th><th class="c3">Hari ke</th>${columns.map((d) => `<th class="day">${d}</th>`).join('')}<th rowspan="2">Total bobot per pekerjaan</th></tr>
+          <tr><th class="c3">Tanggal</th>${columns.map((d) => `<th class="day">${mulai ? shortDate(addDays(mulai, d - 1)) : ''}</th>`).join('')}</tr>
         </thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><th scope="row" colspan="3">Total bobot per hari</th>${columns.map((d) => `<td class="sum">${perDay[d] ? pct(perDay[d]) : ''}</td>`).join('')}
+        <tfoot><tr><th scope="row" colspan="3" class="c123">Total bobot per hari</th>${columns.map((d) => `<td class="sum">${perDay[d] ? pct(perDay[d]) : ''}</td>`).join('')}
           <td class="grand ${grand === 10000 ? '' : 'bad'}">${pct(grand)}</td></tr></tfoot>
       </table></div></div>`;
 }

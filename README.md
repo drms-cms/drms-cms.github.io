@@ -1,16 +1,29 @@
-# Laporan Harian Proyek — Revisi 4 (Fase 3)
+# Laporan Harian Proyek — Revisi 5
 
-## Upgrade dari Revisi 3
-1. Apps Script: ganti **Code.gs**. Tambah file baru **Kelengkapan.gs**.
-2. Deploy -> Manage deployments -> Edit -> Version: **New version**. (Tidak perlu menjalankan setup lagi.)
-3. GitHub: ganti **index.html, app.css, core.js, pages-umum.js, pages-dokumen.js, pages-laporan.js**.
-   Tambah **pages-kelengkapan.js** dan **pages-cetak.js**.
+## Cara memasang (dari Revisi 4)
+**Apps Script** (script.google.com)
+1. Ganti isi: **Code.gs, Db.gs, Master.gs, Kelengkapan.gs**.
+2. Tambah file baru: **Template.gs**.
+3. Deploy -> Manage deployments -> Edit -> Version: **New version**. Setup tidak perlu dijalankan lagi.
+   (Sheet `template_laporan` dibuat otomatis, dan dua template bawaan terisi saat menu Template dibuka pertama kali.)
 
-Tidak berubah: semua .gs lain, config.js, pages-perencanaan.js, pages-drive.js, penghubung-drive.txt.
+**GitHub**
+4. Ganti isi: **index.html, app.css, pages-umum.js, pages-laporan.js, pages-perencanaan.js, pages-cetak.js**.
+5. Tambah file baru: **template-engine.js, pages-template.js**.
+   Logo, nama aplikasi, dan metadata DRMS di index.html / pages-umum.js tidak diubah.
+6. Buka aplikasi lalu muat ulang paksa (Ctrl+Shift+R, atau hapus cache di HP).
 
-## Isi Fase 3
-- Data -> Kelengkapan Proyek: personel, alat kerja, barang habis pakai.
-- Data -> Cetak Laporan, dan tombol "Cetak / unduh" di detail laporan: PDF atau Excel.
-- Lainnya -> Template Laporan (Superadmin): logo kiri/kanan, kertas, arah, margin, warna judul tabel.
-- Lainnya -> Mode gelap (per perangkat).
-Tanda tangan basah di kertas: nama pelaksana dan pengawas diambil dari Kelengkapan Dokumen.
+Tidak berubah: Auth.gs, Setup.gs, Perencanaan.gs, Dokumen.gs, Laporan.gs, Foto.gs, Drive.gs, Pengaturan.gs, core.js, config.js, pages-dokumen.js, pages-drive.js, pages-kelengkapan.js, penghubung-drive.txt.
+
+## Yang baru
+- **Profil Perusahaan**: tiga bagian (Identitas & Branding, Alamat & Kontak Kantor, Legalitas & Administrasi).
+- **Data -> Data Master -> Template Laporan** (paling bawah, Superadmin):
+  - *Pengaturan Standar*: posisi logo, kertas, margin, warna judul tabel (seperti sebelumnya).
+  - *Pengaturan Kompleks*: daftar template (cari, filter Aktif/Tidak aktif, 5/10/25/50/100 per halaman), tambah/ubah/salin/hapus, editor HTML dengan variabel yang bisa diketuk, jadwal aktif mulai–sampai, pratinjau dengan jumlah halaman.
+  - Bawaan: "Template CMS 1 - Basic" (aktif) dan "Template CMS 2 - Modern" (dimatikan). Kodenya terkunci, tetapi bisa disalin.
+  - Template yang aktif dipakai oleh Cetak Laporan -> PDF. Bila tidak ada yang aktif, dipakai Pengaturan Standar.
+- **Excel** kini berisi foto dokumentasi (dua foto per baris) dan gambar S-Curve.
+- **HP**: tabel Progres tetap berbentuk tabel (geser ke samping, kolom Pekerjaan tetap terlihat). Tabel Perencanaan: kolom No, Nama pekerjaan, Hari ke/Tanggal, dan baris Total bobot per hari tetap terlihat saat digeser.
+
+## Variabel template
+`{{judul_proyek}}`, `{{instansi}}`, `{{tanggal}}`, `{{hari_ke}}`, `{{nama_pt}}`, `{{{grafik_scurve}}}` (tiga kurung = gambar), `{{#each pekerjaan}}…{{/each}}`, `{{#if nomor_po}}…{{else}}…{{/if}}`, dan lainnya. Daftar lengkap ada di editor (ketuk untuk menyisipkan).

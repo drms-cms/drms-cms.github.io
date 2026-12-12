@@ -25,7 +25,7 @@ const badgeNote = (b, hari) => ({
 
 const selisih = (c) => `<span class="${c < 0 ? 'minus' : 'plus'}">${c < 0 ? `${icon('caret-down-fill')} −` : c > 0 ? `${icon('caret-up-fill')} +` : `${icon('check-lg')} `}${fmtNum(Math.abs(c) / 100)}</span>`;
 
-// Tabel progres; di layar sempit CSS mengubah tiap baris menjadi kartu.
+// Tabel progres: tetap berbentuk tabel; di HP digeser ke samping dengan kolom Pekerjaan tetap terlihat.
 function progressTable(rows, editable) {
   const td = (label, html, attr = '') => `<td data-label="${label}" ${attr}>${html}</td>`;
   const body = rows.map((r) => {
@@ -40,9 +40,10 @@ function progressTable(rows, editable) {
       ${td('Hari ini', input, 'class="today"')}${td('Aktual', fmtNum(aktual / 100), 'data-aktual')}
       ${td('Target', fmtNum(r.target))}${td('Selisih', selisih(aktual - cents(r.target)), 'data-selisih')}</tr>`;
   }).join('');
-  return `<table class="progres"><caption class="muted">Semua angka dalam persen dari total proyek.</caption>
+  return `<p class="muted progres-note">Semua angka dalam persen dari total proyek. Geser tabel ke samping untuk melihat semua kolom.</p>
+    <div class="progres-scroll" tabindex="0" role="region" aria-label="Tabel progres pekerjaan"><table class="progres">
     <thead><tr>${['Pekerjaan', 'Bobot', 's.d. kemarin', 'Hari ini', 'Aktual', 'Target', 'Selisih'].map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
-    <tbody>${body}</tbody><tfoot data-total>${totalRow(rows)}</tfoot></table>`;
+    <tbody>${body}</tbody><tfoot data-total>${totalRow(rows)}</tfoot></table></div>`;
 }
 
 function totalsOf(rows) {

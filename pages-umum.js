@@ -76,7 +76,7 @@ const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><s
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   view.innerHTML = `<div class="menu">
     <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan')}
-    <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}</div>`;
+    <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}${isSA() ? menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') : ''}</div>`;
 });
 
 for (const [key, m] of Object.entries(MASTERS)) {
@@ -202,15 +202,30 @@ App.route(/^\/profil$/, 'Profil Perusahaan', 'lainnya', async (view) => {
   view.innerHTML = skeleton();
   const p = await api('profil.get');
   const ro = isSA() ? '' : 'readonly';
-  view.innerHTML = `<form class="card"><div data-error></div>
-    ${field('nama_pt', 'Nama PT', p.nama_pt, { attrs: ro })}
-    ${field('alamat_pt', 'Alamat PT', p.alamat_pt, { type: 'textarea', attrs: ro })}
-    ${field('nama_penandatangan_default', 'Nama penandatangan', p.nama_penandatangan_default, { attrs: ro })}
-    ${field('jabatan_penandatangan_default', 'Jabatan penandatangan', p.jabatan_penandatangan_default, { attrs: ro })}
-    ${isSA() ? '<button type="submit" class="btn block">Simpan</button>' : ''}</form>
-    <h2>Logo perusahaan</h2><div class="card"><div class="plan-logo" data-logo></div>
-      ${isSA() ? '<div class="actions"><label class="btn alt">Pilih logo<input type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" data-logo-file></label></div><div class="hint">Tampil di Tabel Perencanaan. Otomatis dikecilkan.</div>' : ''}
-      <div data-logo-error></div></div>`;
+  const ph = (t) => `placeholder="${t}"`;
+  view.innerHTML = `<form><div data-error></div>
+    ${isSA() ? '' : '<div class="info-box">Hanya Superadmin yang bisa mengubah profil perusahaan.</div>'}
+    <h2>${icon('building-fill', 'blue')} Identitas &amp; Branding Perusahaan</h2>
+    <div class="card">
+      ${field('nama_pt', 'Nama PT', p.nama_pt, { attrs: ro })}
+      ${field('nama_singkat', 'Nama singkatan / inisial', p.nama_singkat, { attrs: ro + ' ' + ph('Contoh: CMS'), hint: 'Boleh dikosongkan.' })}
+      ${field('tagline', 'Tagline / bidang usaha', p.tagline, { attrs: ro + ' ' + ph('Contoh: Kontraktor Sipil &amp; Bangunan'), hint: 'Boleh dikosongkan.' })}
+      <div class="field"><label>Logo perusahaan</label>
+        <div class="plan-logo" data-logo></div>
+        ${isSA() ? '<div class="actions"><label class="btn alt">' + icon('image-fill', 'blue') + ' Pilih logo<input type="file" accept="image/png,image/jpeg,image/webp" class="visually-hidden" data-logo-file></label></div><div class="hint">Tampil di Tabel Perencanaan dan laporan cetak. Otomatis dikecilkan. Logo langsung tersimpan setelah dipilih.</div>' : ''}
+        <div data-logo-error></div></div></div>
+    <h2>${icon('geo-alt-fill', 'red')} Alamat &amp; Kontak Kantor</h2>
+    <div class="card">
+      ${field('alamat_pt', 'Alamat PT', p.alamat_pt, { type: 'textarea', attrs: ro })}
+      ${field('telepon', 'Nomor telepon / WhatsApp kantor', p.telepon, { type: 'tel', attrs: ro + ' inputmode="tel" ' + ph('Contoh: 021 1234567'), hint: 'Boleh dikosongkan.' })}
+      ${field('email', 'Email resmi perusahaan', p.email, { type: 'email', attrs: ro + ' inputmode="email" ' + ph('kantor@perusahaan.co.id'), hint: 'Boleh dikosongkan.' })}
+      ${field('website', 'Website perusahaan', p.website, { attrs: ro + ' inputmode="url" ' + ph('www.perusahaan.co.id'), hint: 'Boleh dikosongkan.' })}</div>
+    <h2>${icon('file-earmark-text-fill', 'orange')} Legalitas &amp; Administrasi</h2>
+    <div class="card">
+      ${field('npwp', 'NPWP perusahaan', p.npwp, { attrs: ro + ' inputmode="numeric"', hint: 'Boleh dikosongkan.' })}
+      ${field('nib', 'Nomor NIB / SIUJK', p.nib, { attrs: ro, hint: 'Boleh dikosongkan.' })}
+      ${field('direktur', 'Nama direktur / pimpinan utama', p.direktur, { attrs: ro })}</div>
+    ${isSA() ? '<button type="submit" class="btn block">Simpan profil</button>' : ''}</form>`;
   const showLogo = async () => {
     const logo = await getLogo();
     $('[data-logo]', view).innerHTML = logo.data ? `<img src="${logo.data}" alt="Logo perusahaan">` : '<span class="muted">Belum ada logo.</span>';
@@ -270,7 +285,7 @@ App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   view.innerHTML = `<div class="menu">
     <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
     ${menuLink('#/profil', 'building-fill', 'blue', 'Profil Perusahaan')}
-    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
+    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
     <div class="card"><label class="check"><input type="checkbox" data-dark ${theme.dark ? 'checked' : ''}> ${icon('moon-stars-fill', 'purple')} Mode gelap</label></div>
     <button type="button" class="btn alt danger block" data-logout>${icon('box-arrow-right')} Keluar</button></div>`;
   $('[data-dark]', view).addEventListener('change', (e) => { theme.dark = e.target.checked; });

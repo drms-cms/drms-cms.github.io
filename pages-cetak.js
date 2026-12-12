@@ -11,7 +11,7 @@ const paperSize = (t) => {
 
 /* ---------- Template ---------- */
 
-App.route(/^\/template$/, 'Template Laporan', 'lainnya', async (view) => {
+App.route(/^\/template\/standar$/, 'Pengaturan Standar', 'data', async (view) => {
   view.innerHTML = skeleton();
   const [t, logo] = await Promise.all([api('template.get'), getLogo()]);
   if (!view.isConnected) return;
@@ -60,7 +60,7 @@ App.route(/^\/template$/, 'Template Laporan', 'lainnya', async (view) => {
   preview();
   bindForm(f, async () => {
     await api('template.save', values());
-    toast('Template disimpan.');
+    toast('Pengaturan disimpan.');
   });
 }, { guard: isSA });
 
@@ -69,7 +69,7 @@ App.route(/^\/template$/, 'Template Laporan', 'lainnya', async (view) => {
 const LIBS = {
   jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js',
   autotable: 'https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js',
-  xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+  exceljs: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'
 };
 const loadedLibs = {};
 function loadLib(name) {
@@ -353,9 +353,9 @@ async function buildPdf(plan, { withKit, progress }) {
 }
 
 async function buildExcel(plan, { withKit, progress }) {
-  await loadLib('xlsx');
-  const X = window.XLSX;
-  const book = X.utils.book_new();
+  await Promise.all([loadLib('exceljs'), loadChart()]);
+  const book = new window.ExcelJS.Workbook();
+  book.creator = 'Laporan Harian Proyek';
   const used = new Set();
   const sheetName = (text) => {
     const base = text.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31).trim() || 'Laporan';
@@ -364,11 +364,11 @@ async function buildExcel(plan, { withKit, progress }) {
     used.add(name.toLowerCase());
     return name;
   };
-  const add = (name, rows, widths) => {
-    const sheet = X.utils.aoa_to_sheet(rows);
-    sheet['!cols'] = widths.map((wch) => ({ wch }));
-    X.utils.book_append_sheet(book, sheet, sheetName(name));
-  };
+  const head = { font: { bold: true, color: { argb: 'FFFFFFFF' } }, fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${plan.template.warna_header.slice(1)}` } }, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } };
+  const inkOnHead = textOn(plan.template.warna_header);
+  if (inkOnHead[0] < 100) head.font.color = { argb: 'FF0F172A' };
+  const boxed = { top: { style: 'thin', color: { argb: 'FF94A3B8' } }, left: { style: 'thin', color: { argb: 'FF94A3B8' } }, bottom: { style: 'thin', color: { argb: 'FF94A3B8' } }, right: { style: 'thin', color: { argb: 'FF94A3B8' } } };
+  const pure = (url) => url.slice(url.indexOf(',') + 1);
 
   const latest = {};
   for (const [i, item] of plan.laporan.entries()) {
@@ -378,37 +378,105 @@ async function buildExcel(plan, { withKit, progress }) {
     latest[item.id_perencanaan] = d; // daftar sudah urut tanggal per proyek
     const rows = progressRows(d);
     const note = badgeNote(d.badge, d.hari_ke);
-    const out = [
-      [info.nama_pt], [plan.alamat_pt], [`LAPORAN HARIAN - ${d.judul_proyek}`], [],
+    const ws = book.addWorksheet(sheetName(`${d.tanggal.slice(5)} ${d.judul_proyek}`));
+    ws.columns = [34, 14, 14, 24, 10, 10, 10].map((width) => ({ width }));
+    const tableAt = [];
+    const out = [];
+    const push = (row, kind) => { out.push(row); if (kind) tableAt.push([out.length, kind, row.length]); };
+    [[info.nama_pt], [plan.alamat_pt], [`LAPORAN HARIAN - ${d.judul_proyek}`], [],
       ['Instansi', d.nama_instansi], ['Tanggal', fmtDate(d.tanggal)], ['Hari ke', d.hari_ke],
       ...WAKTU.map(([k, label]) => [`Cuaca ${label.split(',')[0].toLowerCase()}`, d.header[k] || '-']),
-      ['No. SPK', info.nomor_spk || '-'], ['No. PO', info.nomor_po || '-'], [],
-      ['Pekerjaan', 'Bobot (%)', 's.d. kemarin', 'Hari ini', 'Aktual', 'Target', 'Selisih'],
-      ...rows.map((r) => [r.nama_pekerjaan, r.bobot, r.sd_kemarin, r.hari_ini, r.aktual, r.target, r.selisih]),
-      ['Total', ...progressTotal(rows)],
-      ...(note ? [[], ['Catatan', note]] : []),
-      [], ['Aktivitas hari ini'], ...lines(d.header.aktivitas_hari_ini).map((l, n) => [`${n + 1}. ${l}`]),
-      [], ['Aktivitas hari berikutnya'], ...lines(d.header.aktivitas_besok).map((l, n) => [`${n + 1}. ${l}`]),
-      [], ['Total durasi (hari)', d.total_durasi], ['Tanggal mulai', fmtDate(d.tanggal_mulai)], ['Tanggal selesai', fmtDate(d.tanggal_selesai)], ['Sisa waktu (hari)', d.sisa_waktu]
-    ];
+      ['No. SPK', info.nomor_spk || '-'], ['No. PO', info.nomor_po || '-'], []].forEach((r) => push(r));
+    push(['Pekerjaan', 'Bobot (%)', 's.d. kemarin', 'Hari ini', 'Aktual', 'Target', 'Selisih'], 'head');
+    rows.forEach((r) => push([r.nama_pekerjaan, r.bobot, r.sd_kemarin, r.hari_ini, r.aktual, r.target, r.selisih], 'body'));
+    push(['Total', ...progressTotal(rows)], 'total');
+    if (note) { push([]); push(['Catatan', note]); }
+    push([]); push(['Aktivitas hari ini'], 'title');
+    lines(d.header.aktivitas_hari_ini).forEach((l, n) => push([`${n + 1}. ${l}`]));
+    push([]); push(['Aktivitas hari berikutnya'], 'title');
+    lines(d.header.aktivitas_besok).forEach((l, n) => push([`${n + 1}. ${l}`]));
+    push([]);
+    [['Total durasi (hari)', d.total_durasi], ['Tanggal mulai', fmtDate(d.tanggal_mulai)], ['Tanggal selesai', fmtDate(d.tanggal_selesai)], ['Sisa waktu (hari)', d.sisa_waktu]].forEach((r) => push(r));
     if (withKit) info.kelengkapan.forEach((k) => {
-      out.push([], [`Kelengkapan: ${k.nama_kelengkapan}`]);
+      push([]); push([`Kelengkapan: ${k.nama_kelengkapan}`], 'title');
       BAGIAN.filter((b) => k[b.key].length).forEach((b) => {
-        out.push([b.judul, 'Jumlah', 'Satuan'], ...k[b.key].map((r) => [r.nama, r.jumlah, r.satuan]), [`Total ${b.judul.toLowerCase()}`, k.total[b.key]]);
+        push([b.judul, 'Jumlah', 'Satuan'], 'head');
+        k[b.key].forEach((r) => push([r.nama, r.jumlah, r.satuan], 'body'));
+        push([`Total ${b.judul.toLowerCase()}`, k.total[b.key]], 'total');
       });
     });
-    out.push([], ['Pelaksana Pekerjaan', '', '', 'Pengawas Pekerjaan'], [info.nama_pt, '', '', info.instansi], [], [], [],
-      [info.nama_pelaksana || '(....................)', '', '', info.nama_pengawas || '(....................)'], [info.jabatan_pelaksana, '', '', info.jabatan_pengawas]);
-    add(`${d.tanggal.slice(5)} ${d.judul_proyek}`, out, [34, 14, 14, 24, 10, 10, 10]);
+    push([]);
+    push(['Pelaksana Pekerjaan', '', '', 'Pengawas Pekerjaan']); push([info.nama_pt, '', '', info.instansi]); push([]); push([]); push([]);
+    push([info.nama_pelaksana || '(....................)', '', '', info.nama_pengawas || '(....................)']); push([info.jabatan_pelaksana, '', '', info.jabatan_pengawas]);
+    ws.addRows(out);
+    ws.getCell('A1').font = { bold: true, size: 13 };
+    ws.getCell('A3').font = { bold: true, size: 12 };
+    tableAt.forEach(([n, kind, width]) => {
+      const row = ws.getRow(n);
+      if (kind === 'title') { row.font = { bold: true }; return; }
+      for (let c = 1; c <= (kind === 'head' ? width : Math.max(width, 3)); c++) {
+        const cell = row.getCell(c);
+        cell.border = boxed;
+        if (kind === 'head') Object.assign(cell, head);
+        if (kind === 'total') cell.font = { bold: true };
+        if (c > 1 && typeof cell.value === 'number') cell.numFmt = '0.00';
+      }
+    });
+
+    // Grafik S-Curve di sisi kanan tabel.
+    const chartId = book.addImage({ base64: pure(await curveImage(d)), extension: 'jpeg' });
+    ws.addImage(chartId, { tl: { col: 8, row: 1 }, ext: { width: 520, height: 227 } });
+
+    // Foto dokumentasi, dua per baris.
+    if (d.foto.length) {
+      const start = ws.rowCount + 2;
+      ws.getCell(`A${start}`).value = 'Dokumentasi';
+      ws.getCell(`A${start}`).font = { bold: true };
+      for (const [n, f] of d.foto.entries()) {
+        progress(`Laporan ${i + 1} dari ${plan.laporan.length}: memasukkan foto ${n + 1} dari ${d.foto.length}…`);
+        const { base64 } = await api('laporan.foto.get', { id_foto: f.id_foto });
+        const photo = await rotatedPhoto(base64, f.rotasi);
+        const rowNo = start + 1 + Math.floor(n / 2);
+        ws.getRow(rowNo).height = 156;
+        const maxW = 250, maxH = 190;
+        const scale = Math.min(maxW / photo.w, maxH / photo.h);
+        const id = book.addImage({ base64: pure(photo.data), extension: 'jpeg' });
+        ws.addImage(id, { tl: { col: n % 2 ? 1.4 : 0.05, row: rowNo - 1 + 0.03 }, ext: { width: Math.round(photo.w * scale), height: Math.round(photo.h * scale) } });
+      }
+    }
   }
 
-  const recap = [['Proyek', 'Hari ke', 'Tanggal', 'Rencana (%)', 'Aktual (%)']];
+  const recap = book.addWorksheet(sheetName('Rekap S-Curve'));
+  recap.columns = [34, 9, 20, 13, 12].map((width) => ({ width }));
+  recap.addRow(['Proyek', 'Hari ke', 'Tanggal', 'Rencana (%)', 'Aktual (%)']).eachCell((c) => Object.assign(c, head));
   Object.values(latest).forEach((d) => d.kurva.rencana.forEach((plan_, day) => {
     const actual = day <= d.hari_ke ? d.kurva.aktual[day] : null;
-    recap.push([d.judul_proyek, day, day ? fmtDate(addDays(d.kurva.mulai, day - 1)) : 'Awal', plan_, actual ?? '']);
+    recap.addRow([d.judul_proyek, day, day ? fmtDate(addDays(d.kurva.mulai, day - 1)) : 'Awal', plan_, actual ?? '']);
   }));
-  add('Rekap S-Curve', recap, [34, 9, 20, 13, 12]);
-  return new Blob([X.write(book, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  progress('Menyimpan file Excel…');
+  const buffer = await book.xlsx.writeBuffer();
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/** PDF dari template kompleks: dirender sebagai HTML lalu dicetak lewat jendela cetak browser. */
+async function buildTemplateDoc(plan, { withKit, progress }) {
+  const tpl = plan.template_aktif;
+  const logo = (await getLogo()).data;
+  const docs = [];
+  for (const [i, item] of plan.laporan.entries()) {
+    progress(`Menyusun laporan ${i + 1} dari ${plan.laporan.length}…`);
+    const d = await api('laporan.get', { id: item.id });
+    const photos = [];
+    for (const [n, f] of d.foto.entries()) {
+      progress(`Laporan ${i + 1} dari ${plan.laporan.length}: mengambil foto ${n + 1} dari ${d.foto.length}…`);
+      const { base64 } = await api('laporan.foto.get', { id_foto: f.id_foto });
+      photos.push(await rotatedPhoto(base64, f.rotasi));
+    }
+    const base = plan.proyek[item.id_perencanaan];
+    const info = withKit ? base : { ...base, kelengkapan: [] };
+    docs.push(fillTemplate(tpl.html, { d, info, profil: plan.profil, photos, logo }).html);
+  }
+  return { html: combineDocs(docs), nama: tpl.nama };
 }
 
 /* ---------- Halaman Cetak ---------- */
@@ -428,12 +496,26 @@ function showFile(box, blob, name) {
   box.scrollIntoView({ block: 'center' });
 }
 
+async function showTemplateResult(box, { html, nama }) {
+  if (lastFileUrl) URL.revokeObjectURL(lastFileUrl);
+  lastFileUrl = URL.createObjectURL(new Blob([withPrint(html, { auto: true })], { type: 'text/html' }));
+  box.innerHTML = `<div class="card"><h3>${icon('check-circle-fill', 'green')} Laporan sudah jadi</h3>
+    <p class="muted">Memakai template: ${esc(nama)} · <span data-pages>menghitung halaman…</span></p>
+    <button type="button" class="btn block" data-print>${icon('printer-fill')} Cetak / simpan sebagai PDF</button>
+    <p class="hint">Di jendela cetak, pilih <strong>Simpan sebagai PDF</strong> atau printer Anda. Atur ukuran kertas sesuai template (umumnya A4), margin <strong>Tidak ada</strong>, dan nyalakan <strong>Grafik latar belakang</strong>. Setelah dicetak, tanda tangani langsung di kertasnya.</p></div>
+    <div class="tpl-preview" data-preview-box></div>`;
+  $('[data-print]', box).addEventListener('click', () => { if (!window.open(lastFileUrl, '_blank')) toast('Jendela cetak diblokir browser. Izinkan pop-up lalu coba lagi.'); });
+  box.scrollIntoView({ block: 'start' });
+  const pages = await mountPreview($('[data-preview-box]', box), withPrint(html));
+  $('[data-pages]', box).textContent = `${pages} halaman`;
+}
+
 function cetakPage(view, report) {
   const today = todayIso();
   const radio = (name, value, label, checked) => `<label class="check"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}> ${label}</label>`;
   view.innerHTML = `<form class="card"><div data-error></div>
     ${report ? `<div class="info-box"><strong>${esc(report.judul_proyek)}</strong><br>${fmtDate(report.tanggal)} · Hari ke-${report.hari_ke}</div>` : ''}
-    <fieldset class="choice"><legend>Jenis file</legend>${radio('jenis', 'pdf', 'PDF (untuk dicetak, dengan foto)', true)}${radio('jenis', 'xlsx', 'Excel (angka saja, tanpa foto)')}</fieldset>
+    <fieldset class="choice"><legend>Jenis file</legend>${radio('jenis', 'pdf', 'PDF (untuk dicetak, dengan foto)', true)}${radio('jenis', 'xlsx', 'Excel (angka dan foto)')}</fieldset>
     ${report ? '' : `<fieldset class="choice"><legend>Proyek</legend>${radio('lingkup', 'satu', 'Satu proyek', true)}${radio('lingkup', 'semua', 'Semua proyek')}</fieldset>
       <div data-picker></div>
       <fieldset class="choice"><legend>Tanggal laporan</legend>${radio('mode', 'hari', 'Satu tanggal', true)}${radio('mode', 'rentang', 'Beberapa hari')}</fieldset>
@@ -472,6 +554,11 @@ function cetakPage(view, report) {
       progress('Mengambil data…');
       const plan = await api('print.data', request);
       const pdf = f.jenis.value === 'pdf';
+      if (pdf && plan.template_aktif) {
+        const made = await buildTemplateDoc(plan, { withKit: f.kelengkapan.checked, progress });
+        if (view.isConnected) await showTemplateResult(result, made);
+        return;
+      }
       const blob = await (pdf ? buildPdf : buildExcel)(plan, { withKit: f.kelengkapan.checked, progress });
       const projects = new Set(plan.laporan.map((l) => l.id_perencanaan));
       const dates = plan.laporan.map((l) => l.tanggal).sort();
