@@ -33,13 +33,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="app.css?v=7">
+  <link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
   <header id="appbar" class="appbar" hidden>
     <button type="button" id="back" class="icon-btn" aria-label="Kembali"><i class="bi bi-arrow-left c-blue" aria-hidden="true"></i></button>
     <h1 id="title" tabindex="-1">Beranda</h1>
     <button type="button" id="bell" class="icon-btn bell" aria-label="Notifikasi"><i class="bi bi-bell-fill c-orange" aria-hidden="true"></i><span id="bell-count" hidden></span></button>
+    <button type="button" id="akun-btn" class="avatar" aria-label="Pengaturan akun"></button>
   </header>
   <main id="view"></main>
   <nav id="nav" class="nav" aria-label="Menu utama" hidden>
@@ -52,17 +53,19 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <dialog id="sheet" class="sheet"></dialog>
 
-  <script src="config.js?v=7"></script>
-  <script src="core.js?v=7"></script>
-  <script src="pages-umum.js?v=7"></script>
-  <script src="pages-perencanaan.js?v=7"></script>
-  <script src="pages-dokumen.js?v=7"></script>
-  <script src="pages-laporan.js?v=7"></script>
-  <script src="pages-drive.js?v=7"></script>
-  <script src="pages-kelengkapan.js?v=7"></script>
-  <script src="template-engine.js?v=7"></script>
-  <script src="pages-cetak.js?v=7"></script>
-  <script src="pages-template.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="core.js?v=8"></script>
+  <script src="pages-umum.js?v=8"></script>
+  <script src="pages-perencanaan.js?v=8"></script>
+  <script src="pages-dokumen.js?v=8"></script>
+  <script src="pages-laporan.js?v=8"></script>
+  <script src="pages-drive.js?v=8"></script>
+  <script src="pages-kelengkapan.js?v=8"></script>
+  <script src="template-engine.js?v=8"></script>
+  <script src="pages-cetak.js?v=8"></script>
+  <script src="pages-template.js?v=8"></script>
+  <script src="pages-beranda.js?v=8"></script>
+  <script src="pages-akun.js?v=8"></script>
   <script>App.start();</script>
 </body>
 </html>

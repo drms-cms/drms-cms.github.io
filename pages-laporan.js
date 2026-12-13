@@ -175,7 +175,7 @@ App.route(/^\/laporan$/, 'Laporan Harian', 'beranda', (view) => {
     action: 'laporan.list',
     placeholder: 'Cari judul proyek…',
     empty: ['Belum ada laporan.', 'Buat laporan pertama agar progres proyek tercatat.'],
-    addHref: '#/laporan/baru',
+    addHref: can('laporan.isi') ? '#/laporan/baru' : null,
     addLabel: 'Buat Laporan',
     params: () => range,
     filters: `<div class="card"><div class="grid2">${field('tanggal_dari', 'Dari', '', { type: 'date' })}${field('tanggal_sampai', 'Sampai', '', { type: 'date' })}</div>
@@ -225,8 +225,8 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
     <h2>Dokumentasi</h2>${d.foto.length ? `<div class="photos">${d.foto.map((f) => photoTile(f.id_foto, '', f.rotasi, '', false)).join('')}</div>` : '<p class="muted">Tidak ada foto.</p>'}
     <h2>Durasi proyek</h2>${durationCard(d)}
     <h2>S-Curve</h2><div class="card chart" data-chart></div>
-    <div class="actions"><a class="btn" href="#/cetak/${encodeURIComponent(id)}">${icon('printer-fill')} Cetak / unduh</a><a class="btn alt" href="#/laporan/${encodeURIComponent(id)}/ubah">Ubah</a>
-      ${canEdit() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}</div>`;
+    <div class="actions">${can('cetak.laporan') ? `<a class="btn" href="#/cetak/${encodeURIComponent(id)}">${icon('printer-fill')} Cetak / unduh</a>` : ''}${can('laporan.isi') ? `<a class="btn alt" href="#/laporan/${encodeURIComponent(id)}/ubah">Ubah</a>` : ''}
+      ${can('laporan.hapus') ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}</div>`;
   drawCurve($('[data-chart]', view), d.kurva);
   loadPhotos(view, d.foto);
   $('[data-del]', view)?.addEventListener('click', async () => {
@@ -267,7 +267,7 @@ App.route(/^\/laporan\/baru$/, 'Buat Laporan', 'beranda', (view) => {
       ${p.sudah_hari_ini ? `<span class="badge ok">${icon('check-circle-fill', 'green')} Hari ini sudah diisi</span>`
         : `<span class="badge warn">${icon('hourglass-split', 'orange')} Hari ini belum diisi</span>`}</a>`
   });
-});
+}, { guard: () => can('laporan.isi') });
 
 // Kartu per hari: hijau = sudah diisi, putih = belum.
 App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async (view, idProyek) => {
@@ -319,12 +319,12 @@ App.route(/^\/laporan\/(LAP-[\w-]+)\/ubah$/, 'Ubah Laporan', 'beranda', async (v
   view.innerHTML = skeleton();
   const data = await api('laporan.prepare', { id });
   if (view.isConnected) wizard(view, data, { id, baru: false });
-});
+}, { guard: () => can('laporan.isi') });
 
 App.route(/^\/laporan\/proyek\/([\w-]+)\/(\d{4}-\d{2}-\d{2})$/, 'Buat Laporan', 'beranda', async (view, idProyek, tanggal) => {
   view.innerHTML = skeleton();
   await openReport(view, idProyek, tanggal);
-});
+}, { guard: () => can('laporan.isi') });
 
 // Buka form laporan baru untuk satu proyek & tanggal (memulihkan draft bila ada).
 async function openReport(view, idProyek, tanggal) {

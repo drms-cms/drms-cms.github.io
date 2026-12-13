@@ -42,28 +42,7 @@ async function showHelpdesk(box) {
 
 const progressBar = (p) => `<div class="bar" aria-hidden="true"><i style="width:${Number(p)}%"></i></div>`;
 
-App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
-  view.innerHTML = skeleton();
-  const data = await api('dashboard.summary');
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(new Date()));
-  const greet = hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam';
-  view.innerHTML = `
-    <div class="card"><h3>Selamat ${greet}, ${esc(store.session.user.nama_lengkap)}</h3><div class="muted">${fmtDate(data.tanggal)}</div></div>
-    <div class="stats">
-      <div class="card"><strong>${data.proyek_aktif}</strong><span class="muted">Proyek aktif</span></div>
-      <div class="card"><strong>${data.proyek_aktif ? `${data.sudah_lapor}/${data.proyek_aktif}` : '—'}</strong><span class="muted">Laporan hari ini: ${!data.proyek_aktif ? '—' : data.sudah_lapor >= data.proyek_aktif ? `${icon('check-circle-fill', 'green')} sudah` : `${icon('hourglass-split', 'orange')} belum`}</span></div>
-      <div class="card"><strong>${data.proyek_terlambat}</strong>${data.proyek_terlambat ? `<span class="badge bad">${icon('exclamation-triangle-fill')} Proyek terlambat</span>` : '<span class="muted">Proyek terlambat</span>'}</div>
-    </div>
-    <a class="btn block" href="#/laporan/baru">${icon('plus-lg')} Buat Laporan Harian</a>
-    <p style="text-align:center"><a href="#/laporan">Lihat semua laporan</a></p>
-    <h2>Proyek terakhir</h2>
-    ${data.terbaru.length ? data.terbaru.map((p) => `
-      <a class="card" href="#/perencanaan/${encodeURIComponent(p.id)}">
-        <h3>${esc(p.judul_proyek)}</h3><div class="muted">${esc(p.nama_instansi)}</div>
-        ${progressBar(p.progres_aktual)}<div class="muted">Aktual ${fmtNum(p.progres_aktual)}% · Target ${fmtNum(p.progres_rencana)}%</div>
-        ${p.terlambat ? `<span class="badge warn">${icon('exclamation-triangle-fill')} Terlambat</span>` : ''}
-      </a>`).join('') : '<div class="card empty"><strong>Belum ada perencanaan.</strong><p>Proyek yang dibuat akan tampil di sini.</p></div>'}`;
-});
+// Beranda ada di pages-beranda.js.
 
 const MASTERS = {
   satuan: { title: 'Satuan', label: 'Nama satuan', contoh: 'Orang, Unit, m², Zak', max: 30, icon: 'rulers', color: 'purple' },
@@ -75,7 +54,7 @@ const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><s
 
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan')}
+    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${can('cetak.laporan') ? menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan') : ''}
     <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}${isSA() ? menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') : ''}</div>`;
 });
 
@@ -281,20 +260,9 @@ App.route(/^\/pengaturan$/, 'Pengaturan', 'lainnya', async (view) => {
 }, { guard: isSA });
 
 App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
-  const u = store.session.user;
   view.innerHTML = `<div class="menu">
-    <div class="card"><h3>${esc(u.nama_lengkap)}</h3><div class="muted">${esc(u.role)}</div></div>
     ${menuLink('#/profil', 'building-fill', 'blue', 'Profil Perusahaan')}
-    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/audit', 'clock-history', 'orange', 'Audit Log') : ''}
-    <div class="card"><label class="check"><input type="checkbox" data-dark ${theme.dark ? 'checked' : ''}> ${icon('moon-stars-fill', 'purple')} Mode gelap</label></div>
-    <button type="button" class="btn alt danger block" data-logout>${icon('box-arrow-right')} Keluar</button></div>`;
-  $('[data-dark]', view).addEventListener('change', (e) => { theme.dark = e.target.checked; });
-  $('[data-logout]', view).addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
-    try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
-    store.session = null;
-    location.hash = '#/login';
-  });
+    ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan Aplikasi') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/rbac', 'shield-lock-fill', 'orange', 'Hak Akses (RBAC)') + menuLink('#/audit', 'clock-history', 'red', 'Audit Log') : ''}</div>`;
 });
 
 const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil', drive: 'Google Drive', kelengkapan: 'Kelengkapan proyek', template: 'Template laporan' };

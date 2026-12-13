@@ -17,7 +17,7 @@ App.route(/^\/perencanaan$/, 'Perencanaan', 'perencanaan', (view) => {
     action: 'perencanaan.list',
     placeholder: 'Cari judul proyek atau instansi…',
     empty: ['Belum ada perencanaan.', 'Mulai dengan menambahkan proyek pertama Anda.'],
-    addHref: canEdit() ? '#/perencanaan/baru' : null,
+    addHref: can('perencanaan.ubah') ? '#/perencanaan/baru' : null,
     addLabel: 'Tambah Perencanaan',
     card: (p) => `<div class="card">
       <h3>${esc(p.judul_proyek)}</h3><div class="muted">${esc(p.nama_instansi)}</div>
@@ -25,32 +25,32 @@ App.route(/^\/perencanaan$/, 'Perencanaan', 'perencanaan', (view) => {
       ${progressBar(p.progres_rencana)}<div class="muted">Progres rencana ${fmtNum(p.progres_rencana)}%</div>
       <div class="actions">
         <a class="btn alt" href="#/perencanaan/${encodeURIComponent(p.id)}">Detail</a>
-        ${canEdit() ? `<a class="btn alt" href="#/perencanaan/${encodeURIComponent(p.id)}/ubah">Ubah</a>` : ''}
-        ${isSA() ? `<button type="button" class="btn alt danger" data-id="${esc(p.id)}">Hapus</button>` : ''}
+        ${can('perencanaan.ubah') ? `<a class="btn alt" href="#/perencanaan/${encodeURIComponent(p.id)}/ubah">Ubah</a>` : ''}
+        ${can('perencanaan.hapus') ? `<button type="button" class="btn alt danger" data-id="${esc(p.id)}">Hapus</button>` : ''}
       </div></div>`,
     onClick: async (btn, p, load) => { if (await deleteProject(p.id, p.judul_proyek)) load(); }
   });
 });
 
-App.route(/^\/perencanaan\/baru$/, 'Tambah Perencanaan', 'perencanaan', (view) => projectForm(view, null), { guard: canEdit });
+App.route(/^\/perencanaan\/baru$/, 'Tambah Perencanaan', 'perencanaan', (view) => projectForm(view, null), { guard: () => can('perencanaan.ubah') });
 
 App.route(/^\/perencanaan\/([\w-]+)\/ubah$/, 'Ubah Perencanaan', 'perencanaan', async (view, id) => {
   view.innerHTML = skeleton();
   const data = await api('perencanaan.get', { id });
   if (view.isConnected) projectForm(view, data);
-}, { guard: canEdit });
+}, { guard: () => can('perencanaan.ubah') });
 
 App.route(/^\/perencanaan\/([\w-]+)$/, 'Detail Perencanaan', 'perencanaan', async (view, id) => {
   view.innerHTML = skeleton();
   const [{ header: h, items }, logo] = await Promise.all([api('perencanaan.get', { id }), getLogo()]);
   if (!view.isConnected) return;
-  const unlock = isSA() && h.selesai_hari_ke && !h.kunci_dibuka;
+  const unlock = can('laporan.buka_kunci') && h.selesai_hari_ke && !h.kunci_dibuka;
   view.innerHTML = `
     ${planTable({ judul: h.judul_proyek, instansi: h.nama_instansi, mulai: h.tanggal_mulai_kerja, logo,
       items: items.map((i) => ({ nama: i.nama_pekerjaan, bobot: i.bobot, hari: i.mulai_hari_ke, durasi: i.durasi_hari })) })}
     <div class="actions">
-      ${canEdit() ? `<a class="btn" href="#/perencanaan/${encodeURIComponent(id)}/ubah">Ubah</a>` : ''}
-      ${isSA() ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}
+      ${can('perencanaan.ubah') ? `<a class="btn" href="#/perencanaan/${encodeURIComponent(id)}/ubah">Ubah</a>` : ''}
+      ${can('perencanaan.hapus') ? '<button type="button" class="btn alt danger" data-del>Hapus</button>' : ''}
       ${unlock ? `<button type="button" class="btn alt" data-unlock>${icon('unlock-fill', 'orange')} Buka kunci laporan</button>` : ''}</div>`;
   $('[data-unlock]', view)?.addEventListener('click', async () => {
     if (!await confirmSheet('Buka kunci laporan?', `Proyek sudah 100% di hari ke-${h.selesai_hari_ke}. Setelah dibuka, Superadmin bisa membuat laporan sesudah tanggal itu. Tercatat di audit log.`, 'Ya, buka kunci')) return;

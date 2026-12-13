@@ -27,3 +27,12 @@ Tidak berubah: Auth.gs, Setup.gs, Perencanaan.gs, Dokumen.gs, Laporan.gs, Foto.g
 
 ## Variabel template
 `{{judul_proyek}}`, `{{instansi}}`, `{{tanggal}}`, `{{hari_ke}}`, `{{nama_pt}}`, `{{{grafik_scurve}}}` (tiga kurung = gambar), `{{#each pekerjaan}}…{{/each}}`, `{{#if nomor_po}}…{{else}}…{{/if}}`, dan lainnya. Daftar lengkap ada di editor (ketuk untuk menyisipkan).
+
+## Revisi 6
+
+Ganti (replace) file berikut, lalu **Deploy → Kelola deployment → Edit → Versi baru** untuk Apps Script, dan jalankan `setup()` sekali lagi (membuat sheet `avatar` dan `rbac`).
+
+Apps Script — ganti: `Code.gs`, `Db.gs`, `Auth.gs`, `Dokumen.gs`, `Kelengkapan.gs`, `Template.gs`. Baru: `Akun.gs`, `Rbac.gs`, `Dashboard.gs`.
+GitHub Pages — ganti: `index.html`, `app.css`, `core.js`, `pages-umum.js`, `pages-perencanaan.js`, `pages-dokumen.js`, `pages-kelengkapan.js`, `pages-laporan.js`, `pages-cetak.js`, `pages-template.js`, `template-engine.js`. Baru: `pages-beranda.js`, `pages-akun.js`.
+
+Penyetelan cache Beranda: `DASH_TTL` di `Dashboard.gs` (detik; 0 = selalu hitung ulang).

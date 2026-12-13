@@ -36,12 +36,13 @@ const VAR_GROUPS = [
     ['#each foto_utama', '4 foto pertama', 'each', '<img src="{{src}}" alt="Foto {{no}}">'],
     ['#each halaman_foto', 'Halaman lanjutan foto (6 foto per halaman)', 'each', '<div class="halaman">{{#each foto}}<img src="{{src}}" alt="Foto {{no}}">{{/each}}</div>'],
     ['#each foto', 'Semua foto', 'each', '<img src="{{src}}" alt="Foto {{no}}">'],
+    ['#if tanpa_halaman_foto', 'Tampil bila semua foto muat di halaman pertama', 'if'], ['#if terakhir', 'Tampil di halaman foto terakhir (di dalam halaman foto)', 'if'],
     ['jumlah_foto', 'Jumlah foto'], ['#if tanpa_foto', 'Tampil bila tidak ada foto', 'if'],
     ['grafik_scurve', 'Grafik S-Curve (oranye)', 'raw'], ['grafik_scurve_modern', 'Grafik S-Curve (merah, bertitik)', 'raw']] }
 ];
 
 const KNOWN_VARS = (() => {
-  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan']);
+  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan', 'terakhir', 'ada_halaman_foto', 'tanpa_halaman_foto']);
   VAR_GROUPS.forEach((g) => g.vars.forEach(([name, , kind]) => {
     if (kind === 'each' || kind === 'if') set.add(name.split(' ')[1]); else set.add(name);
   }));
@@ -96,7 +97,8 @@ function mountPreview(box, html) {
       frame.style.height = `${h}px`;
       frame.style.transform = `scale(${scale})`;
       wrap.style.height = `${Math.ceil(h * scale)}px`;
-      const sheets = doc.querySelectorAll('.halaman').length;
+      // Satu .halaman bisa lebih panjang dari satu kertas bila isinya banyak.
+      const sheets = [...doc.querySelectorAll('.halaman')].reduce((n, el) => n + Math.max(1, Math.ceil((el.offsetHeight - 4) / 1122.5)), 0);
       resolve(sheets || Math.max(1, Math.ceil(h / 1122.5)));
     }, { once: true });
     frame.srcdoc = html;

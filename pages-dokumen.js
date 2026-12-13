@@ -80,7 +80,7 @@ App.route(/^\/dokumen$/, 'Kelengkapan Dokumen', 'data', (view) => {
     action: 'dokumen.list',
     placeholder: 'Cari nomor atau nama proyek…',
     empty: ['Belum ada kelengkapan dokumen.', 'Catat SPK dan PO proyek agar mudah dirujuk.'],
-    addHref: canEdit() ? '#/dokumen/baru' : null,
+    addHref: can('dokumen.ubah') ? '#/dokumen/baru' : null,
     addLabel: 'Tambah Dokumen',
     card: (d) => `<div class="card"><h3>${icon('file-earmark-text-fill', 'blue')} ${esc(d.nomor_spk)}</h3>
       <div>${esc(d.judul_proyek)}</div><div class="muted">${esc(d.instansi_dokumen)}</div>
@@ -89,7 +89,7 @@ App.route(/^\/dokumen$/, 'Kelengkapan Dokumen', 'data', (view) => {
         .filter((x) => x[1]).map((x) => `<div class="muted">${x[0]}: ${esc(x[1])}${x[2] ? ` (${fmtDate(x[2])})` : ''}</div>`).join('')}
       ${[['Pelaksana', d.nama_pelaksana, d.jabatan_pelaksana], ['Pengawas', d.nama_pengawas, d.jabatan_pengawas]]
         .filter((x) => x[1]).map((x) => `<div class="muted">${x[0]}: ${esc(x[1])}${x[2] ? `, ${esc(x[2])}` : ''}</div>`).join('')}
-      ${canEdit() ? `<div class="actions"><a class="btn alt" href="#/dokumen/${encodeURIComponent(d.id)}">Ubah</a>
+      ${can('dokumen.ubah') ? `<div class="actions"><a class="btn alt" href="#/dokumen/${encodeURIComponent(d.id)}">Ubah</a>
         <button type="button" class="btn alt danger" data-id="${esc(d.id)}">Hapus</button></div>` : ''}</div>`,
     onClick: async (btn, d, load) => {
       if (await confirmSheet(`Hapus dokumen ${d.nomor_spk}?`, 'Tindakan ini tidak bisa dibatalkan.')) {
@@ -133,4 +133,4 @@ App.route(/^\/dokumen\/([\w-]+)$/, 'Form Kelengkapan Dokumen', 'data', async (vi
     toast('Kelengkapan dokumen disimpan.');
     location.hash = '#/dokumen';
   });
-}, { guard: canEdit });
+}, { guard: () => can('dokumen.ubah') });

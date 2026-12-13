@@ -22,12 +22,12 @@ App.route(/^\/kelengkapan$/, 'Kelengkapan Proyek', 'data', (view) => {
     action: 'kelengkapan.list',
     placeholder: 'Cari nama kelengkapan atau proyek…',
     empty: ['Belum ada kelengkapan proyek.', 'Catat personel, alat, dan barang yang dipakai di proyek.'],
-    addHref: canEdit() ? '#/kelengkapan/baru' : null,
+    addHref: can('kelengkapan.ubah') ? '#/kelengkapan/baru' : null,
     addLabel: 'Tambah Kelengkapan',
     card: (k) => `<div class="card"><h3>${icon('clipboard-check-fill', 'green')} ${esc(k.nama_kelengkapan)}</h3>
       <div>${esc(k.judul_proyek)}</div><div class="muted">${esc(k.nama_instansi)}</div>
       <div class="muted">Personel: ${fmtQty(k.total.personel)} · Alat kerja: ${fmtQty(k.total.alat)} · Barang: ${fmtQty(k.total.barang)}</div>
-      ${canEdit() ? `<div class="actions"><a class="btn alt" href="#/kelengkapan/${encodeURIComponent(k.id)}">Ubah</a>
+      ${can('kelengkapan.ubah') ? `<div class="actions"><a class="btn alt" href="#/kelengkapan/${encodeURIComponent(k.id)}">Ubah</a>
         <button type="button" class="btn alt danger" data-id="${esc(k.id)}">Hapus</button></div>` : ''}</div>`,
     onClick: async (btn, k, load) => {
       if (await confirmSheet(`Hapus ${k.nama_kelengkapan}?`, 'Daftar personel, alat, dan barang di dalamnya ikut terhapus. Tindakan ini tidak bisa dibatalkan.')) {
@@ -114,4 +114,4 @@ App.route(/^\/kelengkapan\/([\w-]+)$/, 'Form Kelengkapan Proyek', 'data', async 
     toast('Kelengkapan proyek disimpan.');
     location.hash = '#/kelengkapan';
   });
-}, { guard: canEdit });
+}, { guard: () => can('kelengkapan.ubah') });

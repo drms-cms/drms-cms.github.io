@@ -127,7 +127,7 @@ const Desain = (() => {
     const kit = (key) => (info.kelengkapan || []).flatMap((k) => k[key]).map((r) => ({ nama: r.nama, jumlah: fmt.qty(r.jumlah), satuan: r.satuan }));
     const total = (key) => fmt.qty((info.kelengkapan || []).reduce((s, k) => s + (k.total[key] || 0), 0));
     const lampiran = [];
-    for (let i = 4; i < photos.length; i += 6) lampiran.push({ foto: photos.slice(i, i + 6).map((p, n) => ({ src: p.data, no: i + n + 1 })) });
+    for (let i = 4; i < photos.length; i += 6) lampiran.push({ foto: photos.slice(i, i + 6).map((p, n) => ({ src: p.data, no: i + n + 1 })), terakhir: i + 6 >= photos.length });
     const rencanaAktual = { rencana: '#2f5597', aktual: '#ed7d31' };
     return {
       judul_proyek: d.judul_proyek, instansi: d.nama_instansi || info.instansi || '', nama_instansi: d.nama_instansi || info.instansi || '',
@@ -149,7 +149,7 @@ const Desain = (() => {
       total_aktual: fmt.num(tAktual), total_target: fmt.num(tTarget), total_selisih: fmt.num(tSel), total_selisih_tanda: signed(tSel), total_negatif: tSel < 0,
       personel: kit('personel'), alat: kit('alat'), barang: kit('barang'), total_personel: total('personel'), total_alat: total('alat'), total_barang: total('barang'),
       foto: photos.map((p, i) => ({ src: p.data, no: i + 1 })), foto_utama: photos.slice(0, 4).map((p, i) => ({ src: p.data, no: i + 1 })),
-      halaman_foto: lampiran, jumlah_foto: photos.length, tanpa_foto: photos.length === 0,
+      halaman_foto: lampiran, ada_halaman_foto: lampiran.length > 0, tanpa_halaman_foto: lampiran.length === 0, jumlah_foto: photos.length, tanpa_foto: photos.length === 0,
       grafik_scurve: curveSvg(d.kurva, d.hari_ke, rencanaAktual),
       grafik_scurve_modern: curveSvg(d.kurva, d.hari_ke, { rencana: '#2563EB', aktual: '#C8102E', titik: true })
     };

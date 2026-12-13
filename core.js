@@ -27,11 +27,28 @@ theme.apply();
 
 const store = {
   get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
-  set session(v) { v ? sessionStorage.setItem('sesi', JSON.stringify(v)) : sessionStorage.removeItem('sesi'); }
+  set session(v) {
+    if (v) sessionStorage.setItem('sesi', JSON.stringify(v));
+    else { sessionStorage.removeItem('sesi'); noticeAt = 0; notices = { rows: [], penyimpanan: '' }; } // keluar: buang notifikasi pengguna sebelumnya
+  }
 };
 const role = () => store.session?.user.role;
 const isSA = () => role() === 'Superadmin';
-const canEdit = () => isSA() || role() === 'Manajer Proyek';
+// Izin per role diatur Superadmin (RBAC); Superadmin selalu boleh. Daftar izin ikut sesi dan diperbarui di latar.
+const can = (key) => isSA() || !!store.session?.izin?.includes(key);
+
+const avatarCache = {
+  get(id) { try { return JSON.parse(localStorage.getItem('av:' + id)) || { versi: '', data: '' }; } catch { return { versi: '', data: '' }; } },
+  set(id, v) { try { localStorage.setItem('av:' + id, JSON.stringify(v)); } catch { /* tanpa cache */ } }
+};
+const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+// Isi tombol avatar: foto bila ada, kalau tidak inisial nama.
+function paintAvatar(el, user, data, big) {
+  el.innerHTML = data ? `<img src="${data}" alt="" decoding="async">` : `<span>${esc(initials(user?.nama_lengkap))}</span>`;
+  el.classList.toggle('foto', !!data);
+  if (big) el.classList.add('besar');
+}
 
 async function api(action, payload = {}) {
   let body;
@@ -210,15 +227,37 @@ function replaceView(old) {
 let notices = { rows: [], penyimpanan: '' };
 let noticeAt = 0;
 
-// Dicek ulang paling sering tiap 10 menit, atau saat dipaksa setelah unggahan gagal.
+function paintBell() {
+  const n = notices.rows.length;
+  const count = $('#bell-count');
+  count.textContent = n;
+  count.hidden = !n;
+  $('#bell').classList.toggle('kosong', !n); // abu-abu bila tidak ada notifikasi
+  $('#bell').setAttribute('aria-label', n ? `Notifikasi, ${n} baru` : 'Notifikasi');
+}
+
+function paintAccount() {
+  const s = store.session;
+  if (!s) return;
+  $('#nav-report').style.visibility = can('laporan.isi') ? '' : 'hidden';
+  paintAvatar($('#akun-btn'), s.user, avatarCache.get(s.user.id_user).data);
+  $('#akun-btn').setAttribute('aria-label', `Pengaturan akun ${s.user.nama_lengkap}`);
+}
+
+// Satu panggilan 'app.init' membawa user, izin, notifikasi, dan avatar (hanya bila berubah).
+// Dicek ulang paling sering tiap 10 menit, atau saat dipaksa (mis. setelah unggahan gagal).
 async function refreshBell(force) {
   if (!store.session || (!force && Date.now() - noticeAt < 600000)) return;
   noticeAt = Date.now();
-  try { notices = await api('notif.list'); } catch { return; }
-  const count = $('#bell-count');
-  count.textContent = notices.rows.length;
-  count.hidden = !notices.rows.length;
-  $('#bell').setAttribute('aria-label', notices.rows.length ? `Notifikasi, ${notices.rows.length} baru` : 'Notifikasi');
+  const id = store.session.user.id_user;
+  let init;
+  try { init = await api('app.init', { avatar_versi: avatarCache.get(id).versi }); } catch { return; }
+  if (!store.session) return;
+  store.session = { ...store.session, user: init.user, izin: init.izin };
+  if (init.avatar !== undefined) avatarCache.set(id, { versi: init.avatar_versi, data: init.avatar });
+  notices = init.notif;
+  paintBell();
+  paintAccount();
 }
 
 async function openBell() {
@@ -259,7 +298,7 @@ const App = {
     $(`[data-nav="${route.nav}"]`)?.setAttribute('aria-current', 'page');
     document.title = `${route.title} · Laporan Harian Proyek`;
 
-    if (!bare) refreshBell();
+    if (!bare) { paintAccount(); paintBell(); refreshBell(); }
     const view = replaceView($('#view'));
     window.scrollTo(0, 0);
     if (!bare) $('#title').focus({ preventScroll: true });
@@ -278,6 +317,7 @@ const App = {
       else location.hash = '#/laporan/baru';
     });
     $('#bell').addEventListener('click', openBell);
+    $('#akun-btn').addEventListener('click', () => { location.hash = '#/akun'; });
     this.render();
   }
 };

@@ -576,9 +576,9 @@ function cetakPage(view, report) {
   });
 }
 
-App.route(/^\/cetak$/, 'Cetak Laporan', 'data', (view) => cetakPage(view, null));
+App.route(/^\/cetak$/, 'Cetak Laporan', 'data', (view) => cetakPage(view, null), { guard: () => can('cetak.laporan') });
 App.route(/^\/cetak\/(LAP-[\w-]+)$/, 'Cetak Laporan', 'data', async (view, id) => {
   view.innerHTML = skeleton();
   const d = await api('laporan.get', { id });
   if (view.isConnected) cetakPage(view, { ...d, id });
-});
+}, { guard: () => can('cetak.laporan') });
