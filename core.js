@@ -29,7 +29,7 @@ const store = {
   get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
   set session(v) {
     if (v) sessionStorage.setItem('sesi', JSON.stringify(v));
-    else { sessionStorage.removeItem('sesi'); noticeAt = 0; notices = { rows: [], penyimpanan: '' }; } // keluar: buang notifikasi pengguna sebelumnya
+    else { sessionStorage.removeItem('sesi'); readCache.clear(); fotoCache.clear(); noticeAt = 0; notices = { rows: [], penyimpanan: '' }; } // keluar: buang notifikasi pengguna sebelumnya
   }
 };
 const role = () => store.session?.user.role;
@@ -50,7 +50,47 @@ function paintAvatar(el, user, data, big) {
   if (big) el.classList.add('besar');
 }
 
-async function api(action, payload = {}) {
+// Cache baca singkat (45 dtk): pindah halaman bolak-balik langsung tampil tanpa menunggu sinyal.
+// Setiap tindakan yang mengubah data mengosongkan cache, jadi hasil simpan Anda sendiri selalu langsung terlihat.
+// Perubahan oleh orang lain bisa tertunda paling lama sekali masa cache. Ubah READ_TTL untuk menyetelnya (0 = mati).
+const READ_TTL = 45000;
+const CACHE_OK = /^(dashboard\.(summary|proyek)|laporan\.(judul|hari|proyek)|perencanaan\.(list|get)|[a-z]+\.list)$/;
+const NO_CLEAR = /^(auth\.|app\.init$|notif\.|laporan\.foto\.(get|many)$|print\.data$|laporan\.prepare$|[a-z]+\.get$)/;
+const readCache = new Map();
+
+function api(action, payload = {}) {
+  if (!READ_TTL || !CACHE_OK.test(action)) {
+    if (!NO_CLEAR.test(action)) readCache.clear();
+    return apiCall(action, payload);
+  }
+  const key = action + JSON.stringify(payload) + (store.session?.token || '');
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < READ_TTL) return hit.promise.then((d) => structuredClone(d));
+  const promise = apiCall(action, payload);
+  readCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => { if (readCache.get(key)?.promise === promise) readCache.delete(key); });
+  return promise.then((d) => structuredClone(d));
+}
+
+// Foto diambil 4 sekaligus, 2 permintaan paralel, dan disimpan di memori agar tidak diunduh dua kali.
+const fotoCache = new Map();
+const fotoPut = (id, base64) => { fotoCache.set(id, base64); if (fotoCache.size > 80) fotoCache.delete(fotoCache.keys().next().value); };
+async function fotoFetch(ids, onEach = () => {}) {
+  const need = [];
+  for (const id of ids) { if (fotoCache.has(id)) onEach(id, fotoCache.get(id)); else need.push(id); }
+  const batches = [];
+  for (let i = 0; i < need.length; i += 4) batches.push(need.slice(i, i + 4));
+  const worker = async () => {
+    for (let b = batches.shift(); b; b = batches.shift()) {
+      let got = {};
+      try { got = (await api('laporan.foto.many', { ids: b })).fotos; } catch { /* ditandai gagal di bawah */ }
+      for (const id of b) { if (got[id]) fotoPut(id, got[id]); onEach(id, got[id] || null); }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+
+async function apiCall(action, payload = {}) {
   let body;
   try {
     const res = await fetch(CONFIG.API_URL, {
@@ -60,7 +100,7 @@ async function api(action, payload = {}) {
     });
     body = await res.json();
   } catch {
-    const message = navigator.onLine ? 'Terjadi gangguan di server. Coba lagi beberapa saat.' : 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.';
+    const message = navigator.onLine ? 'Server sedang sibuk atau sinyal lemah. Tunggu sebentar lalu coba lagi.' : 'Tidak ada sinyal. Periksa internet Anda lalu coba lagi.';
     throw Object.assign(new Error(message), { code: 'NETWORK' });
   }
   if (body.ok) return body.data;
@@ -110,7 +150,17 @@ function bindDates(root) {
     const out = document.createElement('div');
     out.className = 'hint';
     input.after(out);
-    const show = () => { out.textContent = input.value ? fmtDate(input.value) : ''; };
+    // Di HP tidak ada tombol untuk mengosongkan tanggal, jadi tambahkan tombol "Hapus tanggal".
+    let clear = null;
+    if (input.hasAttribute('data-clear')) {
+      clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'btn alt';
+      clear.innerHTML = `${icon('x-circle-fill', 'red')} Hapus tanggal`;
+      clear.addEventListener('click', () => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
+      out.after(clear);
+    }
+    const show = () => { out.textContent = input.value ? fmtDate(input.value) : ''; if (clear) clear.hidden = !input.value; };
     input.addEventListener('input', show);
     show();
   });
@@ -145,12 +195,12 @@ function bindForm(form, submit) {
   });
 }
 
-function pager({ page, pageSize, total, rows }) {
+function pager({ page, pageSize, total, rows, semua }) {
   const from = (page - 1) * pageSize + 1;
   const to = from + rows.length - 1;
   return `<div class="pager">
     <label class="muted">Baris per halaman
-      <select data-size>${[5, 10, 25, 50, 100].map((n) => `<option ${n === pageSize ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select data-size>${[25, 50, 100, 'all'].map((n) => `<option value="${n}" ${(semua ? n === 'all' : n === pageSize) ? 'selected' : ''}>${n === 'all' ? 'Semua' : n}</option>`).join('')}</select>
     </label>
     <span class="muted">Menampilkan ${from}–${to} dari ${total}</span>
     <div class="row">
@@ -159,9 +209,9 @@ function pager({ page, pageSize, total, rows }) {
     </div></div>`;
 }
 
-// Daftar standar: cari, pagination server (5/10/25/50/100), empty state.
+// Daftar standar: cari, pagination server (25/50/100/Semua), empty state.
 function listView(view, { action, placeholder, card, empty, addHref, addLabel, onClick, filters = '', params = () => ({}) }) {
-  const state = { q: '', page: 1, pageSize: 10 };
+  const state = { q: '', page: 1, pageSize: 25 };
   view.innerHTML = `
     <input class="search" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
     ${filters}
@@ -200,10 +250,10 @@ function listView(view, { action, placeholder, card, empty, addHref, addLabel, o
   });
   $('.search', view).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   list.addEventListener('change', (e) => {
-    if (e.target.matches('[data-size]')) { state.pageSize = Number(e.target.value); state.page = 1; load(); }
+    if (e.target.matches('[data-size]')) { state.pageSize = e.target.value === 'all' ? 'all' : Number(e.target.value); state.page = 1; load(); }
   });
   list.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
+    const btn = e.target.closest('button, input[data-act]');
     if (!btn) return;
     if (btn.matches('[data-prev]')) { state.page--; load(); }
     else if (btn.matches('[data-next]')) { state.page++; load(); }

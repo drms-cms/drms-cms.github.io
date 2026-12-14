@@ -92,7 +92,7 @@ App.route(/^\/dokumen$/, 'Kelengkapan Dokumen', 'data', (view) => {
       ${can('dokumen.ubah') ? `<div class="actions"><a class="btn alt" href="#/dokumen/${encodeURIComponent(d.id)}">Ubah</a>
         <button type="button" class="btn alt danger" data-id="${esc(d.id)}">Hapus</button></div>` : ''}</div>`,
     onClick: async (btn, d, load) => {
-      if (await confirmSheet(`Hapus dokumen ${d.nomor_spk}?`, 'Tindakan ini tidak bisa dibatalkan.')) {
+      if (await confirmSheet(`Hapus dokumen ${d.nomor_spk}?`, 'Data yang dihapus tidak bisa dikembalikan.')) {
         try { await api('dokumen.delete', { id: d.id }); toast('Dokumen dihapus.'); load(); }
         catch (err) { toast(err.message); }
       }
@@ -104,7 +104,7 @@ App.route(/^\/dokumen\/([\w-]+)$/, 'Form Kelengkapan Dokumen', 'data', async (vi
   view.innerHTML = skeleton();
   const [d, profil] = await Promise.all([id === 'baru' ? null : api('dokumen.get', { id }), api('profil.get')]);
   if (!view.isConnected) return;
-  const date = (name, label) => field(name, label, d?.[name], { type: 'date' });
+  const date = (name, label) => field(name, label, d?.[name], { type: 'date', attrs: 'data-clear' });
   const text = (name, label, value = d?.[name], hint = '') => field(name, label, value, { attrs: 'maxlength="120"', hint });
   view.innerHTML = `<form><div data-error></div>
     <h2>${icon('file-earmark-text-fill', 'blue')} Dokumen</h2><div class="card"><div data-picker></div>

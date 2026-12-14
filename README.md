@@ -36,3 +36,10 @@ Apps Script — ganti: `Code.gs`, `Db.gs`, `Auth.gs`, `Dokumen.gs`, `Kelengkapan
 GitHub Pages — ganti: `index.html`, `app.css`, `core.js`, `pages-umum.js`, `pages-perencanaan.js`, `pages-dokumen.js`, `pages-kelengkapan.js`, `pages-laporan.js`, `pages-cetak.js`, `pages-template.js`, `template-engine.js`. Baru: `pages-beranda.js`, `pages-akun.js`.
 
 Penyetelan cache Beranda: `DASH_TTL` di `Dashboard.gs` (detik; 0 = selalu hitung ulang).
+
+## Revisi 7
+
+Apps Script — ganti: `Code.gs`, `Db.gs`, `Dashboard.gs`, `Foto.gs`, `Kelengkapan.gs`, `Laporan.gs`, `Template.gs`, lalu deploy versi baru.
+GitHub Pages — ganti: `index.html` (?v=9), `app.css`, `core.js`, `template-engine.js`, `pages-beranda.js`, `pages-cetak.js`, `pages-dokumen.js`, `pages-kelengkapan.js`, `pages-laporan.js`, `pages-template.js`, `pages-umum.js`.
+
+Penyetelan kecepatan: `READ_TTL` di `core.js` (cache baca, 0 = mati), `DASH_TTL` di `Dashboard.gs`, `MAX_FOTO_PER_LAPORAN` di `Foto.gs` dan `MAX_FOTO` di `pages-laporan.js` (harus sama), `FOTO_PADAT` di `template-engine.js`.

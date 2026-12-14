@@ -253,7 +253,7 @@ function drawReport(doc, d, info, ctx) {
 
   // Kelengkapan proyek (opsional)
   if (ctx.withKit) info.kelengkapan.forEach((k) => {
-    heading(`Kelengkapan: ${k.nama_kelengkapan}`, 24);
+    heading('Kelengkapan proyek', 24);
     BAGIAN.filter((b) => k[b.key].length).forEach((b) => table({
       head: [['No', b.judul, 'Jumlah', 'Satuan']],
       body: k[b.key].map((r, i) => [i + 1, pdfText(r.nama), fmtQty(r.jumlah), pdfText(r.satuan)]),
@@ -325,13 +325,15 @@ async function buildPdf(plan, { withKit, progress }) {
   const logo = logoData ? await loadImage(logoData) : null;
 
   const footers = [];
+  const loadReport = reportLoader(plan.laporan);
   for (const [i, item] of plan.laporan.entries()) {
     progress(`Menyusun laporan ${i + 1} dari ${plan.laporan.length}…`);
-    const d = await api('laporan.get', { id: item.id });
+    const d = await loadReport(i);
     const photos = [];
+    await prefetchFoto(d, progress, `Laporan ${i + 1} dari ${plan.laporan.length}`);
     for (const [n, f] of d.foto.entries()) {
       progress(`Laporan ${i + 1} dari ${plan.laporan.length}: mengambil foto ${n + 1} dari ${d.foto.length}…`);
-      const { base64 } = await api('laporan.foto.get', { id_foto: f.id_foto });
+      const base64 = await fotoOne(f.id_foto);
       photos.push(await rotatedPhoto(base64, f.rotasi));
     }
     if (i) doc.addPage();
@@ -371,9 +373,10 @@ async function buildExcel(plan, { withKit, progress }) {
   const pure = (url) => url.slice(url.indexOf(',') + 1);
 
   const latest = {};
+  const loadReport = reportLoader(plan.laporan);
   for (const [i, item] of plan.laporan.entries()) {
     progress(`Menyusun laporan ${i + 1} dari ${plan.laporan.length}…`);
-    const d = await api('laporan.get', { id: item.id });
+    const d = await loadReport(i);
     const info = plan.proyek[item.id_perencanaan];
     latest[item.id_perencanaan] = d; // daftar sudah urut tanggal per proyek
     const rows = progressRows(d);
@@ -398,7 +401,7 @@ async function buildExcel(plan, { withKit, progress }) {
     push([]);
     [['Total durasi (hari)', d.total_durasi], ['Tanggal mulai', fmtDate(d.tanggal_mulai)], ['Tanggal selesai', fmtDate(d.tanggal_selesai)], ['Sisa waktu (hari)', d.sisa_waktu]].forEach((r) => push(r));
     if (withKit) info.kelengkapan.forEach((k) => {
-      push([]); push([`Kelengkapan: ${k.nama_kelengkapan}`], 'title');
+      push([]); push(['Kelengkapan proyek'], 'title');
       BAGIAN.filter((b) => k[b.key].length).forEach((b) => {
         push([b.judul, 'Jumlah', 'Satuan'], 'head');
         k[b.key].forEach((r) => push([r.nama, r.jumlah, r.satuan], 'body'));
@@ -432,9 +435,10 @@ async function buildExcel(plan, { withKit, progress }) {
       const start = ws.rowCount + 2;
       ws.getCell(`A${start}`).value = 'Dokumentasi';
       ws.getCell(`A${start}`).font = { bold: true };
+      await prefetchFoto(d, progress, `Laporan ${i + 1} dari ${plan.laporan.length}`);
       for (const [n, f] of d.foto.entries()) {
         progress(`Laporan ${i + 1} dari ${plan.laporan.length}: memasukkan foto ${n + 1} dari ${d.foto.length}…`);
-        const { base64 } = await api('laporan.foto.get', { id_foto: f.id_foto });
+        const base64 = await fotoOne(f.id_foto);
         const photo = await rotatedPhoto(base64, f.rotasi);
         const rowNo = start + 1 + Math.floor(n / 2);
         ws.getRow(rowNo).height = 156;
@@ -463,13 +467,15 @@ async function buildTemplateDoc(plan, { withKit, progress }) {
   const tpl = plan.template_aktif;
   const logo = (await getLogo()).data;
   const docs = [];
+  const loadReport = reportLoader(plan.laporan);
   for (const [i, item] of plan.laporan.entries()) {
     progress(`Menyusun laporan ${i + 1} dari ${plan.laporan.length}…`);
-    const d = await api('laporan.get', { id: item.id });
+    const d = await loadReport(i);
     const photos = [];
+    await prefetchFoto(d, progress, `Laporan ${i + 1} dari ${plan.laporan.length}`);
     for (const [n, f] of d.foto.entries()) {
       progress(`Laporan ${i + 1} dari ${plan.laporan.length}: mengambil foto ${n + 1} dari ${d.foto.length}…`);
-      const { base64 } = await api('laporan.foto.get', { id_foto: f.id_foto });
+      const base64 = await fotoOne(f.id_foto);
       photos.push(await rotatedPhoto(base64, f.rotasi));
     }
     const base = plan.proyek[item.id_perencanaan];
@@ -510,6 +516,31 @@ async function showTemplateResult(box, { html, nama }) {
   $('[data-pages]', box).textContent = `${pages} halaman`;
 }
 
+// Data tiap laporan diminta 3 sekaligus di depan, jadi tidak menunggu satu per satu.
+function reportLoader(items) {
+  let active = 0;
+  const waiting = [];
+  const start = (item) => new Promise((resolve, reject) => {
+    const go = () => { active++; api('laporan.get', { id: item.id }).then(resolve, reject).finally(() => { active--; waiting.shift()?.(); }); };
+    if (active < 3) go(); else waiting.push(go);
+  });
+  const all = items.map(start);
+  all.forEach((p) => p.catch(() => {}));
+  return (i) => all[i];
+}
+
+// Foto laporan diunduh berkelompok dulu (lebih cepat di sinyal lemah), baru disusun ke file.
+async function prefetchFoto(d, progress, teks) {
+  let n = 0;
+  await fotoFetch(d.foto.map((f) => f.id_foto), () => progress(`${teks}: mengambil foto ${++n} dari ${d.foto.length}…`));
+}
+async function fotoOne(id) {
+  if (!fotoCache.has(id)) await fotoFetch([id]);
+  const b = fotoCache.get(id);
+  if (!b) throw new Error('Foto tidak bisa diambil. Periksa sinyal lalu coba lagi.');
+  return b;
+}
+
 function cetakPage(view, report) {
   const today = todayIso();
   const radio = (name, value, label, checked) => `<label class="check"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}> ${label}</label>`;
@@ -518,7 +549,7 @@ function cetakPage(view, report) {
     <fieldset class="choice"><legend>Jenis file</legend>${radio('jenis', 'pdf', 'PDF (untuk dicetak, dengan foto)', true)}${radio('jenis', 'xlsx', 'Excel (angka dan foto)')}</fieldset>
     ${report ? '' : `<fieldset class="choice"><legend>Proyek</legend>${radio('lingkup', 'satu', 'Satu proyek', true)}${radio('lingkup', 'semua', 'Semua proyek')}</fieldset>
       <div data-picker></div>
-      <fieldset class="choice"><legend>Tanggal laporan</legend>${radio('mode', 'hari', 'Satu tanggal', true)}${radio('mode', 'rentang', 'Beberapa hari')}</fieldset>
+      <fieldset class="choice"><legend>Tanggal laporan</legend>${radio('mode', 'hari', 'Satu tanggal', true)}${radio('mode', 'rentang', 'Beberapa hari')}${radio('mode', 'semua', 'Semua tanggal (semua laporan harian)')}</fieldset>
       <div class="grid2"><div data-from>${field('tanggal_dari', 'Tanggal', today, { type: 'date' })}</div><div data-to hidden>${field('tanggal_sampai', 'Sampai', today, { type: 'date' })}</div></div>`}
     <label class="check"><input type="checkbox" name="kelengkapan" checked> Sertakan Kelengkapan Proyek</label>
     <button type="submit" class="btn block">${icon('printer-fill')} Buat file</button>
@@ -535,6 +566,7 @@ function cetakPage(view, report) {
     if (e.target.name === 'lingkup') $('[data-picker]', f).hidden = f.lingkup.value === 'semua';
     if (e.target.name === 'mode') {
       const range = f.mode.value === 'rentang';
+      $('[data-from]', f).parentElement.hidden = f.mode.value === 'semua';
       $('[data-to]', f).hidden = !range;
       $('label', $('[data-from]', f)).textContent = range ? 'Dari' : 'Tanggal';
     }
@@ -548,7 +580,7 @@ function cetakPage(view, report) {
     else {
       const one = f.lingkup.value === 'satu';
       if (one && !getProject()) throw Object.assign(new Error('Pilih proyek dari daftar, atau pilih "Semua proyek".'), { field: 'id_perencanaan' });
-      request = { id_perencanaan: one ? getProject() : '', tanggal_dari: f.tanggal_dari.value, tanggal_sampai: f.mode.value === 'rentang' ? f.tanggal_sampai.value : f.tanggal_dari.value };
+      request = { id_perencanaan: one ? getProject() : '', semua_tanggal: f.mode.value === 'semua', tanggal_dari: f.tanggal_dari.value, tanggal_sampai: f.mode.value === 'rentang' ? f.tanggal_sampai.value : f.tanggal_dari.value };
     }
     try {
       progress('Mengambil data…');

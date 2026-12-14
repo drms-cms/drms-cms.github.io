@@ -12,7 +12,6 @@ const tglPendek = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
   return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '—';
 };
-const tglHari = (iso) => (/^\d{4}-\d{2}-(\d{2})/.exec(iso || '') || [])[1] || '';
 
 const statCard = (tone, ico, value, label, sub = '') => `<div class="pas pas-${tone}">
   <i class="bi bi-${ico}" aria-hidden="true"></i><strong>${value}</strong><span>${esc(label)}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -20,48 +19,30 @@ const statCard = (tone, ico, value, label, sub = '') => `<div class="pas pas-${t
 function workloadChart(rows) {
   if (!rows.length) return '<p class="muted">Belum ada proyek yang sedang berjalan.</p>';
   return `<div class="legend"><span><i class="dot dot-target"></i> Target</span><span><i class="dot dot-aktual"></i> Aktual</span></div>` +
-    rows.map((r) => `<a class="wl" href="#/perencanaan/${encodeURIComponent(r.id)}">
-      <div class="wl-name">${esc(r.judul_proyek)}</div>
-      <div class="wl-bar" title="Target ${fmtNum(r.target)}%"><i class="t" style="width:${Math.min(r.target, 100)}%"></i><b>${fmtNum(r.target)}%</b></div>
-      <div class="wl-bar" title="Aktual ${fmtNum(r.aktual)}%"><i class="a ${r.aktual < r.target ? 'low' : ''}" style="width:${Math.min(r.aktual, 100)}%"></i><b>${fmtNum(r.aktual)}%</b></div></a>`).join('');
+    rows.map((r) => {
+      const st = STATUS_PROYEK[r.status];
+      return `<a class="wl" href="#/laporan/judul/${encodeURIComponent(r.id)}">
+      <div class="row"><div class="wl-name">${esc(r.judul_proyek)}</div><span class="badge ${st.badge}">${esc(r.status === 'berjalan' ? 'Berjalan' : st.label)}</span></div>
+      <div class="muted">Mulai ${tglPendek(r.mulai)} · Selesai ${tglPendek(r.akhir)}</div>
+      <div class="wl-bar" title="Target ${fmtNum(r.target)}%"><i class="t" style="width:${Math.min(r.target, 100)}%"></i><b>Target ${fmtNum(r.target)}%</b></div>
+      <div class="wl-bar" title="Aktual ${fmtNum(r.aktual)}%"><i class="a ${r.aktual < r.target ? 'low' : ''}" style="width:${Math.min(r.aktual, 100)}%"></i><b>Aktual ${fmtNum(r.aktual)}%</b></div></a>`;
+    }).join('');
 }
 
-function dailyChart(days) {
-  const max = Math.max(1, ...days.map((d) => d.n));
-  const w = 24, gap = 6, h = 90;
-  const bars = days.map((d, i) => {
-    const bh = Math.round((d.n / max) * h);
-    return `<g><rect x="${i * (w + gap)}" y="${h - bh}" width="${w}" height="${Math.max(bh, d.n ? 2 : 0)}" rx="4" class="col"><title>${fmtDate(d.t)}: ${d.n} laporan</title></rect>
-      ${d.n ? `<text x="${i * (w + gap) + w / 2}" y="${h - bh - 4}" text-anchor="middle" class="num">${d.n}</text>` : ''}
-      <text x="${i * (w + gap) + w / 2}" y="${h + 14}" text-anchor="middle" class="lbl">${tglHari(d.t)}</text></g>`;
-  }).join('');
-  const total = days.reduce((s, d) => s + d.n, 0);
-  return `<div class="muted">${total} laporan dalam ${days.length} hari terakhir</div>
-    <svg class="daily" viewBox="0 0 ${days.length * (w + gap)} ${h + 20}" width="100%" role="img" aria-label="Jumlah laporan per hari">${bars}</svg>`;
-}
-
-function timelineTable(rows, today) {
+function timelineTable(rows) {
   if (!rows.length) return '<div class="card empty"><strong>Tidak ada proyek untuk status ini.</strong><p>Pilih status lain.</p></div>';
-  const t0 = Math.min(...rows.map((r) => Date.parse(r.mulai)));
-  const t1 = Math.max(...rows.map((r) => Date.parse(r.akhir || r.mulai)));
-  const span = Math.max(t1 - t0, 86400000);
-  const pos = (iso) => Math.min(Math.max((Date.parse(iso) - t0) / span * 100, 0), 100);
-  const now = Date.parse(today) >= t0 && Date.parse(today) <= t1 ? pos(today) : null;
-  return `<div class="scroll-x"><table class="tl"><thead><tr><th scope="col">Proyek</th><th scope="col">Mulai</th><th scope="col">Akhir</th><th scope="col">Status</th><th scope="col">Rentang waktu</th></tr></thead><tbody>
+  return `<div class="scroll-x"><table class="tl"><thead><tr><th scope="col">Proyek</th><th scope="col">Mulai</th><th scope="col">Selesai</th><th scope="col">Status</th></tr></thead><tbody>
     ${rows.map((r) => {
       const st = STATUS_PROYEK[r.status];
-      const left = pos(r.mulai), width = Math.max(pos(r.akhir || r.mulai) - left, 2);
-      return `<tr><th scope="row"><a href="#/perencanaan/${encodeURIComponent(r.id)}">${esc(r.judul_proyek)}</a></th>
+      return `<tr><th scope="row"><a href="#/laporan/judul/${encodeURIComponent(r.id)}">${esc(r.judul_proyek)}</a></th>
         <td>${tglPendek(r.mulai)}</td><td>${tglPendek(r.akhir)}</td>
-        <td><span class="badge ${st.badge}">${esc(r.status === 'berjalan' ? 'Berjalan' : st.label)}</span></td>
-        <td><div class="gantt">${now === null ? '' : `<u style="left:${now}%"></u>`}<i class="g-${r.status}" style="left:${left}%;width:${width}%"><b style="width:${Math.min(r.progres_aktual, 100)}%"></b></i></div></td></tr>`;
-    }).join('')}</tbody></table></div>
-    <p class="muted">Garis tegak = hari ini. Warna isi = progres aktual.</p>`;
+        <td><span class="badge ${st.badge}">${esc(r.status === 'berjalan' ? 'Berjalan' : st.label)}</span></td></tr>`;
+    }).join('')}</tbody></table></div>`;
 }
 
 const proyekCard = (p) => {
   const st = STATUS_PROYEK[p.status];
-  return `<a class="card" href="#/perencanaan/${encodeURIComponent(p.id)}">
+  return `<a class="card" href="#/laporan/judul/${encodeURIComponent(p.id)}">
     <div class="row"><h3>${esc(p.judul_proyek)}</h3><span class="badge ${st.badge}">${esc(p.status === 'berjalan' ? 'Berjalan' : st.label)}</span></div>
     <div class="muted">${esc(p.nama_instansi)}${p.mulai ? ` · Mulai ${fmtDate(p.mulai)}` : ''}</div>
     ${progressBar(p.progres_aktual)}<div class="muted">Aktual ${fmtNum(p.progres_aktual)}% · Target ${fmtNum(p.progres_rencana)}%</div></a>`;
@@ -134,14 +115,13 @@ App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
     <h2>Status proyek</h2>
     <div class="status-grid">${Object.entries(STATUS_PROYEK).map(([k, s]) => `<button type="button" class="status-card" data-status="${k}">
       ${icon(s.icon, s.color)}<strong>${d.status[k]}</strong><span>${esc(s.label)}</span></button>`).join('')}</div>
-    <div class="card"><h3>Progres vs target (proyek aktif)</h3>${workloadChart(d.beban)}</div>
-    <div class="card"><h3>Laporan per hari</h3>${dailyChart(d.harian)}</div>
+    <div class="card"><h3>Monitoring Progres</h3>${workloadChart(d.beban)}</div>
     <div class="card"><div class="row"><h3>Jadwal proyek</h3>
       <select data-tl-status aria-label="Saring status"><option value="">Semua status</option>${Object.entries(STATUS_PROYEK).map(([k, s]) => `<option value="${k}">${esc(s.label)}</option>`).join('')}</select></div>
       <div data-tl></div></div>
     <p style="text-align:center"><a href="#/laporan">Lihat semua laporan</a></p>`;
   const sel = $('[data-tl-status]', dash);
-  const draw = () => { $('[data-tl]', dash).innerHTML = timelineTable(d.timeline.filter((r) => !sel.value || r.status === sel.value), d.tanggal); };
+  const draw = () => { $('[data-tl]', dash).innerHTML = timelineTable(d.timeline.filter((r) => !sel.value || r.status === sel.value)); };
   sel.addEventListener('change', draw);
   dash.addEventListener('click', (e) => {
     const b = e.target.closest('[data-status]');

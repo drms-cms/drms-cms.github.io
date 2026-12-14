@@ -2,6 +2,7 @@
  * Mesin template laporan: {{variabel}}, {{{mentah}}}, {{#each daftar}}, {{#if x}}...{{else}}...{{/if}}.
  * Tanpa DOM, jadi bisa diuji di Node. Variabel tidak dikenal dikosongkan dan dilaporkan.
  */
+const FOTO_PADAT = 20; // lebih dari ini: semua foto lampiran dijadikan satu halaman
 const Desain = (() => {
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -126,8 +127,16 @@ const Desain = (() => {
     const tSel = Math.round((tAktual - tTarget) * 100) / 100;
     const kit = (key) => (info.kelengkapan || []).flatMap((k) => k[key]).map((r) => ({ nama: r.nama, jumlah: fmt.qty(r.jumlah), satuan: r.satuan }));
     const total = (key) => fmt.qty((info.kelengkapan || []).reduce((s, k) => s + (k.total[key] || 0), 0));
+    // Foto lampiran: 6 per halaman. Bila foto sangat banyak (lebih dari FOTO_PADAT), semuanya dimuat
+    // dalam SATU halaman lampiran: jumlah kolom bertambah dan tinggi foto mengecil agar tanda tangan tetap muat.
     const lampiran = [];
-    for (let i = 4; i < photos.length; i += 6) lampiran.push({ foto: photos.slice(i, i + 6).map((p, n) => ({ src: p.data, no: i + n + 1 })), terakhir: i + 6 >= photos.length });
+    const sisa = photos.slice(4);
+    const padat = photos.length > FOTO_PADAT;
+    const per = padat ? Math.max(sisa.length, 1) : 6;
+    const kolom = !padat ? 2 : sisa.length <= 12 ? 3 : sisa.length <= 20 ? 4 : sisa.length <= 30 ? 5 : 6;
+    const baris = Math.ceil(Math.min(per, sisa.length) / kolom) || 1;
+    const tinggi = padat ? Math.max(70, Math.min(200, Math.floor((780 - (baris - 1) * 10) / baris))) : 200;
+    for (let i = 0; i < sisa.length; i += per) lampiran.push({ kolom, tinggi, foto: sisa.slice(i, i + per).map((p, n) => ({ src: p.data, no: i + n + 5 })), terakhir: i + per >= sisa.length });
     const rencanaAktual = { rencana: '#2f5597', aktual: '#ed7d31' };
     return {
       judul_proyek: d.judul_proyek, instansi: d.nama_instansi || info.instansi || '', nama_instansi: d.nama_instansi || info.instansi || '',

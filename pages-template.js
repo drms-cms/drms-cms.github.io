@@ -42,7 +42,7 @@ const VAR_GROUPS = [
 ];
 
 const KNOWN_VARS = (() => {
-  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan', 'terakhir', 'ada_halaman_foto', 'tanpa_halaman_foto']);
+  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan', 'terakhir', 'kolom', 'tinggi', 'ada_halaman_foto', 'tanpa_halaman_foto']);
   VAR_GROUPS.forEach((g) => g.vars.forEach(([name, , kind]) => {
     if (kind === 'each' || kind === 'if') set.add(name.split(' ')[1]); else set.add(name);
   }));
@@ -184,10 +184,19 @@ App.route(/^\/template\/kompleks$/, 'Template Kompleks', 'data', (view) => {
       <div class="muted">Aktif: ${t.aktif_mulai ? fmtDate(t.aktif_mulai) : 'sejak awal'} s.d. ${t.aktif_sampai ? fmtDate(t.aktif_sampai) : 'tanpa batas'}${t.nonaktif ? ' · dimatikan' : ''}</div>
       <div class="muted">Dibuat: ${esc(String(t.dibuat_pada).slice(0, 10) === '2026-01-01' ? 'bawaan aplikasi' : `${fmtDate(String(t.dibuat_pada).slice(0, 10))} oleh ${t.dibuat_oleh}`)}</div>
       <div class="muted">Diubah: ${fmtDate(String(t.diperbarui_pada).slice(0, 10))} · Ukuran kode: ${Math.round(t.ukuran / 1024 * 10) / 10} KB</div>
-      <div class="actions"><button type="button" class="btn alt" data-act="edit" data-id="${esc(t.id)}">${icon('eye-fill', 'blue')} ${t.bawaan ? 'Lihat / atur jadwal' : 'Ubah'}</button>
+      <label class="switch"><input type="checkbox" role="switch" data-act="toggle" data-id="${esc(t.id)}" ${t.nonaktif ? '' : 'checked'}>
+        <span class="track" aria-hidden="true"></span><span>${t.nonaktif ? 'Dimatikan' : 'Menyala'}<small class="muted block">Geser untuk menyalakan atau mematikan, walau tanggalnya masih aktif.</small></span></label>
+      <div class="actions"><button type="button" class="btn alt" data-act="edit" data-id="${esc(t.id)}">${icon('eye-fill', 'blue')} ${t.bawaan ? 'Lihat / atur jadwal' : 'Buka kode'}</button>
         <button type="button" class="btn alt" data-act="copy" data-id="${esc(t.id)}">${icon('copy', 'purple')} Salin</button>
         ${t.bawaan ? '' : `<button type="button" class="btn alt danger" data-act="del" data-id="${esc(t.id)}">Hapus</button>`}</div></div>`,
     onClick: async (btn, t, load) => {
+      if (btn.dataset.act === 'toggle') {
+        btn.disabled = true;
+        try { await api('tplk.toggle', { id: t.id, nyala: btn.checked }); toast(btn.checked ? 'Template dinyalakan.' : 'Template dimatikan.'); }
+        catch (err) { toast(err.message); }
+        load();
+        return;
+      }
       if (btn.dataset.act === 'edit') location.hash = `#/template/kompleks/${t.id}`;
       if (btn.dataset.act === 'copy') location.hash = `#/template/kompleks/salin/${t.id}`;
       if (btn.dataset.act === 'del' && await confirmSheet(`Hapus "${t.nama}"?`, 'Template ini dihapus permanen. Laporan yang sudah ada tidak berubah.')) {
@@ -220,7 +229,7 @@ function templateForm(view, { tpl, copyOf }) {
     ${locked ? `<div class="info-box">${icon('patch-check-fill', 'blue')} Ini template bawaan, jadi kodenya tidak bisa diubah. Anda tetap bisa mengatur jadwal aktifnya, atau ketuk <strong>Salin</strong> di daftar untuk membuat versi sendiri.</div>` : ''}
     <div class="card">
       ${field('nama', 'Nama template', copyOf ? (copyOf.nama ? `${copyOf.nama} (salinan)` : '') : tpl?.nama, { attrs: `maxlength="80" ${locked ? 'readonly' : ''}` })}
-      <div class="grid2">${field('aktif_mulai', 'Aktif mulai', tpl?.aktif_mulai || '', { type: 'date', hint: 'Kosong = sejak sekarang.' })}${field('aktif_sampai', 'Aktif sampai', tpl?.aktif_sampai || '', { type: 'date', hint: 'Kosong = tanpa batas.' })}</div>
+      <div class="grid2">${field('aktif_mulai', 'Aktif mulai', tpl?.aktif_mulai || '', { type: 'date', attrs: 'data-clear', hint: 'Kosong = sejak sekarang.' })}${field('aktif_sampai', 'Aktif sampai', tpl?.aktif_sampai || '', { type: 'date', attrs: 'data-clear', hint: 'Kosong = tanpa batas.' })}</div>
       <label class="check"><input type="checkbox" name="nonaktif" ${tpl?.nonaktif ? 'checked' : ''}> Matikan template ini (tidak dipakai walau tanggalnya cocok)</label>
       <p class="hint">Bila ada beberapa template aktif bersamaan, dipakai yang tanggal mulainya paling baru, lalu yang terakhir disimpan. Bila tidak ada yang aktif, laporan dicetak dengan Pengaturan Standar.</p></div>
     <h2>${icon('braces', 'purple')} Kode HTML</h2>

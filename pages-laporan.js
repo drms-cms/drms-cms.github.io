@@ -19,8 +19,8 @@ function badgeHtml(b) {
   return `<span class="badge ${cls}">${label}</span>`;
 }
 const badgeNote = (b, hari) => ({
-  tambah: `Pekerjaan belum 100% padahal jadwal sudah habis. Laporan harian dilanjutkan +${b.n} hari di luar perencanaan. Perencanaan tidak diubah.`,
-  cepat: `Pekerjaan selesai ${b.n} hari lebih cepat dari jadwal. Laporan harian dihentikan di hari ke-${hari}. Perencanaan tidak diubah.`
+  tambah: `Jadwal rencana sudah lewat, tetapi pekerjaan belum 100%. Laporan tetap bisa diisi. Hari tambahan ini dihitung terlambat (+${b.n} hari). Rencana awal tidak berubah.`,
+  cepat: `Pekerjaan selesai ${b.n} hari lebih cepat dari rencana. Laporan berhenti di hari ke-${hari}. Rencana awal tidak berubah.`
 }[b.kode] || '');
 
 const selisih = (c) => `<span class="${c < 0 ? 'minus' : 'plus'}">${c < 0 ? `${icon('caret-down-fill')} −` : c > 0 ? `${icon('caret-up-fill')} +` : `${icon('check-lg')} `}${fmtNum(Math.abs(c) / 100)}</span>`;
@@ -103,32 +103,41 @@ async function drawCurve(box, kurva, aktual = kurva.aktual) {
 /* ---------- Foto ---------- */
 
 const MAX_BYTES = 100 * 1024;
+const MAX_FOTO = 40; // harus sama dengan MAX_FOTO_PER_LAPORAN di Foto.gs
 
 async function compressPhoto(file) {
   if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) throw new Error('Format HEIC belum didukung. Ubah ke JPG di pengaturan kamera HP.');
   if (!file.size || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('File tidak dikenali sebagai gambar.');
-  const url = URL.createObjectURL(file);
+  // createImageBitmap mendekode di luar layar utama sehingga HP tidak "ngelag"; Image dipakai bila browser belum mendukung.
+  let src, width, height, url;
+  try { src = await createImageBitmap(file); width = src.width; height = src.height; }
+  catch {
+    url = URL.createObjectURL(file);
+    src = new Image();
+    src.src = url;
+    await src.decode().catch(() => { throw new Error('File tidak dikenali sebagai gambar.'); });
+    width = src.naturalWidth; height = src.naturalHeight;
+  }
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode().catch(() => { throw new Error('File tidak dikenali sebagai gambar.'); });
     const canvas = document.createElement('canvas');
-    for (let side = 1600; side >= 480; side = Math.round(side * 0.8)) {
-      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    // Sisi terpanjang 1024 px sudah tajam untuk cetak; sedikit percobaan saja agar cepat di HP.
+    for (const [side, q] of [[1024, 0.75], [1024, 0.6], [800, 0.6], [640, 0.5]]) {
+      const scale = Math.min(1, side / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      for (const q of [0.82, 0.7, 0.58, 0.46]) {
-        const data = canvas.toDataURL('image/jpeg', q);
-        if ((data.length - data.indexOf(',') - 1) * 0.75 <= MAX_BYTES) return data;
+      ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
+      if (blob && blob.size <= MAX_BYTES) {
+        return await new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = fail; r.readAsDataURL(blob); });
       }
     }
     throw new Error('Foto masih terlalu besar. Coba pilih foto lain.');
   } finally {
-    URL.revokeObjectURL(url);
+    if (url) URL.revokeObjectURL(url);
+    src.close?.();
   }
 }
 
@@ -137,18 +146,19 @@ const photoTile = (key, src, rot, extra = '', actions = true) => `<figure data-p
   ${extra}${actions ? `<div class="row"><button type="button" class="icon-btn" data-rotate aria-label="Putar 90 derajat">${icon('arrow-clockwise', 'blue')}</button>
   <button type="button" class="icon-btn" data-drop aria-label="Hapus foto">${icon('trash-fill', 'red')}</button></div>` : ''}</figure>`;
 
-// Foto privat di Drive, jadi diambil lewat API satu per satu.
+// Foto privat di Drive: diambil berkelompok (lihat fotoFetch) dan tampil satu per satu begitu tiba.
 async function loadPhotos(root, photos) {
-  for (const f of photos) {
+  const byId = new Map(photos.map((f) => [f.id_foto, f]));
+  const paint = (id, base64) => {
     if (!root.isConnected) return;
-    const thumb = () => $(`[data-photo="${f.id_foto}"] .thumb`, root);
-    try {
-      f.src ??= 'data:image/jpeg;base64,' + (await api('laporan.foto.get', { id_foto: f.id_foto })).base64;
-      if (thumb()) thumb().innerHTML = `<img src="${f.src}" alt="Foto dokumentasi ${esc(f.nama_file)}" style="transform:rotate(${f.rotasi}deg)">`;
-    } catch {
-      if (thumb()) thumb().innerHTML = '<span class="hint">Gagal memuat</span>';
-    }
-  }
+    const f = byId.get(id);
+    const thumb = $(`[data-photo="${id}"] .thumb`, root);
+    if (!thumb) return;
+    if (base64) { f.src ??= 'data:image/jpeg;base64,' + base64; thumb.innerHTML = `<img src="${f.src}" alt="Foto dokumentasi ${esc(f.nama_file)}" style="transform:rotate(${f.rotasi}deg)">`; }
+    else thumb.innerHTML = '<span class="hint">Gagal memuat</span>';
+  };
+  photos.filter((f) => f.src).forEach((f) => paint(f.id_foto, f.src.split(',')[1]));
+  await fotoFetch(photos.filter((f) => !f.src).map((f) => f.id_foto), paint);
 }
 
 /* ---------- Draft lokal (tanpa foto) ---------- */
@@ -169,40 +179,25 @@ const drafts = {
 
 /* ---------- Daftar ---------- */
 
-App.route(/^\/laporan$/, 'Laporan Harian', 'beranda', (view) => {
-  const range = { tanggal_dari: '', tanggal_sampai: '' };
-  const reload = listView(view, {
-    action: 'laporan.list',
-    placeholder: 'Cari judul proyek…',
-    empty: ['Belum ada laporan.', 'Buat laporan pertama agar progres proyek tercatat.'],
+const statusProyekBadge = (st) => ({ selesai: '<span class="badge ok">Selesai</span>', berjalan: '<span class="badge info">Berjalan</span>',
+  terlambat: '<span class="badge bad">Terlambat</span>', belum: '<span class="badge warn">Belum mulai</span>' })[st] || '';
+
+// Satu kartu per judul proyek. Ketuk judul untuk melihat laporan per hari.
+const judulCard = (p) => `<a class="card" href="#/laporan/judul/${encodeURIComponent(p.id)}">
+  <div class="row"><h3>${icon('kanban-fill', 'blue')} ${esc(p.judul_proyek)}</h3>${icon('chevron-right', 'gray')}</div>
+  <div class="muted">${esc(p.nama_instansi)}</div>
+  <div class="row"><span class="muted">${p.jumlah_laporan} laporan${p.laporan_terakhir ? ` · terakhir ${fmtDate(p.laporan_terakhir)}` : ''}</span>${statusProyekBadge(p.status)}</div>
+  ${progressBar(p.progres_aktual)}<div class="muted">Progres ${fmtNum(p.progres_aktual)}% dari target ${fmtNum(p.progres_rencana)}%</div></a>`;
+
+App.route(/^\/laporan$/, 'Laporan Per Judul', 'beranda', (view) => {
+  listView(view, {
+    action: 'laporan.judul',
+    placeholder: 'Cari judul proyek atau instansi…',
+    empty: ['Belum ada proyek.', 'Buat perencanaan proyek dulu, lalu isi laporan hariannya.'],
     addHref: can('laporan.isi') ? '#/laporan/baru' : null,
-    addLabel: 'Buat Laporan',
-    params: () => range,
-    filters: `<div class="card"><div class="grid2">${field('tanggal_dari', 'Dari', '', { type: 'date' })}${field('tanggal_sampai', 'Sampai', '', { type: 'date' })}</div>
-      <div class="actions" style="margin-top:0">${[['0', 'Hari ini'], ['7', '7 hari terakhir'], ['bulan', 'Bulan ini'], ['', 'Semua']]
-        .map(([v, l]) => `<button type="button" class="btn alt" data-range="${v}">${l}</button>`).join('')}</div></div>`,
-    card: (r) => `<a class="card" href="#/laporan/${encodeURIComponent(r.id)}">
-      <div class="row"><strong>${fmtDate(r.tanggal)}</strong>${badgeHtml(r.badge)}</div>
-      <h3>${esc(r.judul_proyek)}</h3><div class="muted">${esc(r.nama_instansi)} · Hari ke-${r.hari_ke}</div>
-      ${progressBar(r.aktual)}<div class="muted">Progres aktual ${fmtNum(r.aktual)}%</div></a>`
+    addLabel: 'Buat Laporan Hari Ini',
+    card: judulCard
   });
-  const from = $('[name=tanggal_dari]', view);
-  const to = $('[name=tanggal_sampai]', view);
-  bindDates(view);
-  const apply = () => {
-    range.tanggal_dari = from.value;
-    range.tanggal_sampai = to.value;
-    [from, to].forEach((i) => { i.nextElementSibling.textContent = i.value ? fmtDate(i.value) : ''; });
-    reload(true);
-  };
-  [from, to].forEach((i) => i.addEventListener('change', apply));
-  $$('[data-range]', view).forEach((b) => b.addEventListener('click', () => {
-    const v = b.dataset.range;
-    const today = todayIso();
-    from.value = v === '' ? '' : v === 'bulan' ? today.slice(0, 8) + '01' : addDays(today, v === '7' ? -6 : 0);
-    to.value = v === '' ? '' : today;
-    apply();
-  }));
 });
 
 /* ---------- Detail ---------- */
@@ -230,7 +225,7 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
   drawCurve($('[data-chart]', view), d.kurva);
   loadPhotos(view, d.foto);
   $('[data-del]', view)?.addEventListener('click', async () => {
-    if (!await confirmSheet(`Hapus laporan ${fmtDate(d.tanggal)}?`, `Data progres, cuaca, aktivitas, dan ${d.foto.length} foto akan terhapus. Tindakan ini tidak bisa dibatalkan.`)) return;
+    if (!await confirmSheet(`Hapus laporan ${fmtDate(d.tanggal)}?`, `Data progres, cuaca, aktivitas, dan ${d.foto.length} foto akan terhapus. Data yang dihapus tidak bisa dikembalikan.`)) return;
     try { await api('laporan.delete', { id }); drafts.remove(id); toast('Laporan dihapus.'); location.hash = '#/laporan'; }
     catch (err) { toast(err.message); }
   });
@@ -238,7 +233,7 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
 
 const durationCard = (d) => `<div class="card">${[
   ['Total durasi', `${d.total_durasi} hari`], ['Tanggal mulai kerja', fmtDate(d.tanggal_mulai)], ['Tanggal selesai kerja', fmtDate(d.tanggal_selesai)],
-  ['Hari ke-', d.hari_ke], ['Sisa waktu', d.sisa_waktu < 0 ? `${d.sisa_waktu} hari (lewat jadwal)` : `${d.sisa_waktu} hari`]
+  ['Hari ke (sejak mulai kerja)', d.hari_ke], ['Sisa waktu', d.sisa_waktu < 0 ? `${d.sisa_waktu} hari (lewat jadwal)` : `${d.sisa_waktu} hari`]
 ].map(([k, v]) => `<div class="row"><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>`;
 
 /* ---------- Wizard ---------- */
@@ -270,8 +265,11 @@ App.route(/^\/laporan\/baru$/, 'Buat Laporan', 'beranda', (view) => {
 }, { guard: () => can('laporan.isi') });
 
 // Kartu per hari: hijau = sudah diisi, putih = belum.
-App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async (view, idProyek) => {
-  const state = { page: 0, pageSize: 10 };
+App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', (view, idProyek) => hariPage(view, idProyek, false));
+App.route(/^\/laporan\/judul\/([\w-]+)$/, 'Laporan per Hari', 'beranda', (view, idProyek) => hariPage(view, idProyek, true));
+
+async function hariPage(view, idProyek, lihat) {
+  const state = { page: 0, pageSize: 25 };
   let rows = [];
   view.innerHTML = `<div data-head></div><div data-list>${skeleton()}</div>`;
   const list = $('[data-list]', view);
@@ -285,6 +283,7 @@ App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async 
       rows = data.rows;
       $('[data-head]', view).innerHTML = `<div class="card"><h3>${esc(data.proyek.judul_proyek)}</h3>
         <div class="muted">${esc(data.proyek.nama_instansi)} · ${data.proyek.terisi} hari sudah diisi</div>
+        <div class="muted">Rencana ${data.proyek.total_durasi} hari. Hari ke-N dihitung dari tanggal mulai kerja sampai hari ini, jadi bisa lebih dari rencana bila proyek terlambat.</div>
         <div class="legend"><span><i class="swatch filled"></i> Sudah diisi</span><span><i class="swatch"></i> Belum diisi</span></div></div>`;
       const draftDates = new Set(drafts.newOnes().filter((d) => d.id_perencanaan === idProyek).map((d) => d.tanggal));
       list.innerHTML = rows.map((d, n) => {
@@ -292,7 +291,7 @@ App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async 
           : d.terkunci ? `${icon('lock-fill', 'gray')} ${esc(d.terkunci)}`
           : draftDates.has(d.tanggal) ? `${icon('pencil-square', 'orange')} Draft belum disimpan` : `${icon('circle', 'gray')} Belum diisi`;
         return `<button type="button" class="card day-card ${d.id ? 'filled' : ''}" data-n="${n}" ${d.terkunci ? 'disabled' : ''}>
-          <span class="row"><strong>Hari ke-${d.hari_ke}</strong>${d.hari_ini ? '<span class="badge info">Hari ini</span>' : ''}</span>
+          <span class="row"><strong>Hari ke-${d.hari_ke}</strong>${d.hari_ini ? '<span class="badge info">Hari ini</span>' : d.hari_ke > data.proyek.total_durasi ? '<span class="badge warn">Lewat jadwal</span>' : ''}</span>
           <span>${fmtDate(d.tanggal)}</span><span class="muted">${status}</span></button>`;
       }).join('') + pager(data);
     } catch (err) {
@@ -301,7 +300,7 @@ App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async 
   }
 
   list.addEventListener('change', (e) => {
-    if (e.target.matches('[data-size]')) { state.pageSize = Number(e.target.value); state.page = 0; load(); }
+    if (e.target.matches('[data-size]')) { state.pageSize = e.target.value === 'all' ? 'all' : Number(e.target.value); state.page = 0; load(); }
   });
   list.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -310,10 +309,11 @@ App.route(/^\/laporan\/proyek\/([\w-]+)$/, 'Laporan per Hari', 'beranda', async 
     if (b.matches('[data-next]')) { state.page++; load(); return; }
     if (b.matches('[data-retry]')) { load(); return; }
     const d = rows[b.dataset.n];
-    location.hash = d.id ? `#/laporan/${d.id}/ubah` : `#/laporan/proyek/${idProyek}/${d.tanggal}`;
+    // Dari daftar judul: laporan yang sudah ada dibuka untuk dibaca; dari "Buat Laporan": dibuka untuk diubah.
+    location.hash = d.id ? (lihat || !can('laporan.isi') ? `#/laporan/${d.id}` : `#/laporan/${d.id}/ubah`) : `#/laporan/proyek/${idProyek}/${d.tanggal}`;
   });
   await load();
-});
+}
 
 App.route(/^\/laporan\/(LAP-[\w-]+)\/ubah$/, 'Ubah Laporan', 'beranda', async (view, id) => {
   view.innerHTML = skeleton();
@@ -477,12 +477,25 @@ function wizard(view, data, { id, baru }) {
     const files = [...e.target.files];
     e.target.value = '';
     const errors = [];
-    for (const [n, file] of files.entries()) {
-      if (existing.length + queue.length >= 20) { errors.push('Maksimal 20 foto per laporan.'); break; }
-      status.innerHTML = `<div class="hint">Memproses foto ${n + 1} dari ${files.length}…</div>`;
-      try { queue.push({ id: newId('FTO'), nama: file.name, src: await compressPhoto(file), rotasi: 0, sent: 0 }); drawPhotos(); }
-      catch (err) { errors.push(`${file.name}: ${err.message}`); }
-    }
+    const room = Math.max(MAX_FOTO - existing.length - queue.length, 0);
+    if (files.length > room) errors.push(`Maksimal ${MAX_FOTO} foto per laporan. ${files.length - room} foto tidak dimasukkan.`);
+    const todo = files.slice(0, room);
+    let done = 0;
+    status.innerHTML = `<div class="hint">Memproses ${todo.length} foto…</div>`;
+    // Dua foto diproses bersamaan; hasilnya dimasukkan sesuai urutan pilih.
+    const results = new Array(todo.length);
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < todo.length; i = next++) {
+        try { results[i] = { id: newId('FTO'), nama: todo[i].name, src: await compressPhoto(todo[i]), rotasi: 0 }; }
+        catch (err) { errors.push(`${todo[i].name}: ${err.message}`); }
+        done++;
+        status.innerHTML = `<div class="hint">Memproses foto ${done} dari ${todo.length}…</div>`;
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    queue.push(...results.filter(Boolean));
+    drawPhotos();
     status.innerHTML = errors.map(errorBox).join('');
   });
 
@@ -509,28 +522,39 @@ function wizard(view, data, { id, baru }) {
     } catch (err) { toast(err.message); btn.disabled = false; }
   });
 
-  // Satu foto per request; kegagalan satu foto tidak membatalkan laporan.
+  // Tiga foto dikirim bersamaan (menyembunyikan jeda jaringan); gagal karena sinyal dicoba lagi sekali.
+  // Kegagalan satu foto tidak membatalkan laporan.
   async function uploadQueue() {
-    const total = queue.length;
-    let n = 0;
-    for (const q of [...queue]) {
-      n++;
+    const list = [...queue];
+    const total = list.length;
+    const base = Math.floor(Date.now() / 1000) * 100;
+    let finished = 0;
+    let stop = false;
+    const show = () => { status.innerHTML = `<div class="info-box">Mengunggah foto ${finished} dari ${total}…<progress max="${total}" value="${finished}"></progress></div>`; };
+    show();
+    const sendOne = async (q, n) => {
       q.error = '';
-      status.innerHTML = `<div class="info-box">Mengunggah ${n} dari ${total}…<progress max="${total}" value="${n - 1}"></progress></div>`;
+      const body = { id_laporan: id, id_foto: q.id, nama: q.nama, base64: q.src.split(',')[1], rotasi: q.rotasi, urutan: base + n };
       try {
-        await api('laporan.foto.upload', { id_laporan: id, id_foto: q.id, nama: q.nama, base64: q.src.split(',')[1] });
-        for (; q.sent < q.rotasi; q.sent += 90) await api('laporan.foto.rotate', { id_foto: q.id });
+        try { await api('laporan.foto.upload', body); }
+        catch (err) { if (err.code !== 'NETWORK') throw err; await new Promise((r) => setTimeout(r, 1500)); await api('laporan.foto.upload', body); }
         queue.splice(queue.indexOf(q), 1);
         existing.push({ id_foto: q.id, nama_file: q.nama, rotasi: q.rotasi, src: q.src });
+        fotoPut(q.id, q.src.split(',')[1]);
       } catch (err) {
-        q.error = `Gagal mengunggah foto ${n}. ${err.message}`;
-        if (err.code === 'DRIVE_FULL') { refreshBell(true); drawPhotos(); break; }
+        q.error = `Foto ${n + 1} belum terkirim. ${err.message}`;
+        if (err.code === 'DRIVE_FULL') { refreshBell(true); stop = true; }
       }
-      drawPhotos();
-    }
+      finished++;
+      show();
+    };
+    let cursor = 0;
+    const worker = async () => { while (!stop && cursor < list.length) { const n = cursor++; await sendOne(list[n], n); } };
+    await Promise.all([worker(), worker(), worker()]);
+    drawPhotos();
     const failed = queue.filter((q) => q.error);
     status.innerHTML = failed.length
-      ? `${errorBox(`Laporan sudah tersimpan. ${failed[0].error}`)}<div class="actions"><button type="submit" class="btn">Coba lagi</button>
+      ? `${errorBox(`Laporan sudah tersimpan, tetapi ${failed.length} foto belum terkirim. ${failed[0].error}`)}<div class="actions"><button type="submit" class="btn">Kirim ulang foto</button>
          <a class="btn alt" href="#/laporan/${id}">Selesai tanpa foto itu</a></div>`
       : '';
     return !failed.length;
@@ -570,7 +594,7 @@ function wizard(view, data, { id, baru }) {
         progress: rows.map((r) => ({ id_item: r.id_item, aktual_hari_ini: r.hari_ini }))
       });
     } catch (err) {
-      if (err.code === 'NETWORK') throw new Error('Tidak ada koneksi. Perubahan Anda tersimpan sebagai draft di perangkat ini.');
+      if (err.code === 'NETWORK') throw new Error('Sinyal terputus. Isian Anda aman, tersimpan sebagai draft di HP ini. Coba kirim lagi saat sinyal kembali.');
       throw err;
     }
     isNew = false;

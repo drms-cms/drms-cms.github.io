@@ -54,7 +54,7 @@ const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><s
 
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Harian')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${can('cetak.laporan') ? menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan') : ''}
+    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Per Judul')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${can('cetak.laporan') ? menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan') : ''}
     <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}${isSA() ? menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') : ''}</div>`;
 });
 
@@ -92,7 +92,7 @@ for (const [key, m] of Object.entries(MASTERS)) {
           <button type="button" class="btn alt danger" data-act="del" data-id="${esc(r.id)}">Hapus</button></div>` : ''}</div></div>`,
       onClick: async (btn, row, load) => {
         if (btn.dataset.act === 'edit') edit(row);
-        if (btn.dataset.act === 'del' && await confirmSheet(`Hapus ${row.nama}?`, 'Tindakan ini tidak bisa dibatalkan.')) {
+        if (btn.dataset.act === 'del' && await confirmSheet(`Hapus ${row.nama}?`, 'Data yang dihapus tidak bisa dikembalikan.')) {
           try { await api(`${key}.delete`, { id: row.id }); toast('Data dihapus.'); load(); }
           catch (err) { toast(err.message); }
         }

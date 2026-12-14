@@ -20,17 +20,17 @@ async function allRows(action) {
 App.route(/^\/kelengkapan$/, 'Kelengkapan Proyek', 'data', (view) => {
   listView(view, {
     action: 'kelengkapan.list',
-    placeholder: 'Cari nama kelengkapan atau proyek…',
+    placeholder: 'Cari judul proyek atau instansi…',
     empty: ['Belum ada kelengkapan proyek.', 'Catat personel, alat, dan barang yang dipakai di proyek.'],
     addHref: can('kelengkapan.ubah') ? '#/kelengkapan/baru' : null,
     addLabel: 'Tambah Kelengkapan',
-    card: (k) => `<div class="card"><h3>${icon('clipboard-check-fill', 'green')} ${esc(k.nama_kelengkapan)}</h3>
-      <div>${esc(k.judul_proyek)}</div><div class="muted">${esc(k.nama_instansi)}</div>
+    card: (k) => `<div class="card"><h3>${icon('clipboard-check-fill', 'green')} ${esc(k.judul_proyek)}</h3>
+      <div class="muted">${esc(k.nama_instansi)}</div>
       <div class="muted">Personel: ${fmtQty(k.total.personel)} · Alat kerja: ${fmtQty(k.total.alat)} · Barang: ${fmtQty(k.total.barang)}</div>
       ${can('kelengkapan.ubah') ? `<div class="actions"><a class="btn alt" href="#/kelengkapan/${encodeURIComponent(k.id)}">Ubah</a>
         <button type="button" class="btn alt danger" data-id="${esc(k.id)}">Hapus</button></div>` : ''}</div>`,
     onClick: async (btn, k, load) => {
-      if (await confirmSheet(`Hapus ${k.nama_kelengkapan}?`, 'Daftar personel, alat, dan barang di dalamnya ikut terhapus. Tindakan ini tidak bisa dibatalkan.')) {
+      if (await confirmSheet(`Hapus kelengkapan proyek ${k.judul_proyek}?`, 'Daftar personel, alat, dan barang di dalamnya ikut terhapus. Data yang dihapus tidak bisa dikembalikan.')) {
         try { await api('kelengkapan.delete', { id: k.id }); toast('Kelengkapan dihapus.'); load(); }
         catch (err) { toast(err.message); }
       }
@@ -58,7 +58,7 @@ App.route(/^\/kelengkapan\/([\w-]+)$/, 'Form Kelengkapan Proyek', 'data', async 
     </div></div>`;
 
   view.innerHTML = `<form><div data-error></div>
-    <div class="card"><div data-picker></div>${field('nama_kelengkapan', 'Nama kelengkapan', data?.nama_kelengkapan, { attrs: 'maxlength="120" placeholder="Contoh: Kelengkapan awal proyek"' })}</div>
+    <div class="card"><div data-picker></div></div>
     ${BAGIAN.map((b, i) => `<details class="card section" data-section="${b.key}" ${i === 0 || data?.[b.key].length ? 'open' : ''}>
       <summary>${icon(b.icon, b.color)} ${b.judul}</summary>
       ${b.master && !masters[b.master].length ? `<div class="info-box">Daftar ${b.judul.toLowerCase()} masih kosong. Superadmin bisa menambahnya di Data → ${b.menu}.</div>` : ''}
@@ -89,7 +89,7 @@ App.route(/^\/kelengkapan\/([\w-]+)$/, 'Form Kelengkapan Proyek', 'data', async 
   });
 
   bindForm(f, async () => {
-    const payload = { id: data?.id, id_perencanaan: getProject(), nama_kelengkapan: f.nama_kelengkapan.value };
+    const payload = { id: data?.id, id_perencanaan: getProject() };
     if (!payload.id_perencanaan) throw Object.assign(new Error('Pilih proyek dari daftar.'), { field: 'id_perencanaan' });
     $$('[data-section]', f).forEach((section) => {
       payload[section.dataset.section] = $$('[data-line]', section).map((line) => {
