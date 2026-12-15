@@ -2,7 +2,7 @@
  * Mesin template laporan: {{variabel}}, {{{mentah}}}, {{#each daftar}}, {{#if x}}...{{else}}...{{/if}}.
  * Tanpa DOM, jadi bisa diuji di Node. Variabel tidak dikenal dikosongkan dan dilaporkan.
  */
-const FOTO_PADAT = 20; // lebih dari ini: semua foto dimuat di halaman pertama
+const FOTO_PADAT = 4; // lebih dari 4 foto: semua foto dimuat di halaman pertama (kolom menyesuaikan, foto mengecil)
 const Desain = (() => {
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
