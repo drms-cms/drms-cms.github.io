@@ -285,7 +285,7 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 .pas-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 4px; }
-.pas { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; min-height: 112px; }
+.pas { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; min-height: 96px; }
 .pas > .bi { font-size: 1.3rem; margin-bottom: 2px; }
 .pas strong { font-size: 1.7rem; line-height: 1.15; }
 .pas span { font-weight: 600; font-size: .88rem; }
@@ -352,3 +352,7 @@ table.rbac th:first-child { width: 38%; } table.rbac thead th { font-size: .68re
 .input-clear { display: flex; gap: 8px; align-items: stretch; }
 .input-clear input { flex: 1; min-width: 0; }
 .input-clear .btn { flex: none; min-height: 44px; }
+
+button.pas { border: 0; text-align: left; font: inherit; cursor: pointer; width: 100%; }
+button.pas:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }
+button.pas[aria-pressed="true"] { box-shadow: 0 0 0 3px currentColor; }

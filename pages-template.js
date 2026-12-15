@@ -42,7 +42,7 @@ const VAR_GROUPS = [
 ];
 
 const KNOWN_VARS = (() => {
-  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan', 'terakhir', 'kolom', 'tinggi', 'ada_halaman_foto', 'tanpa_halaman_foto']);
+  const set = new Set(['src', 'no', 'teks', 'foto', 'positif', 'total_negatif', 'jumlah', 'satuan', 'terakhir', 'kolom', 'tinggi', 'foto_padat', 'kolom_utama', 'ada_halaman_foto', 'tanpa_halaman_foto']);
   VAR_GROUPS.forEach((g) => g.vars.forEach(([name, , kind]) => {
     if (kind === 'each' || kind === 'if') set.add(name.split(' ')[1]); else set.add(name);
   }));

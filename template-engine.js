@@ -2,7 +2,7 @@
  * Mesin template laporan: {{variabel}}, {{{mentah}}}, {{#each daftar}}, {{#if x}}...{{else}}...{{/if}}.
  * Tanpa DOM, jadi bisa diuji di Node. Variabel tidak dikenal dikosongkan dan dilaporkan.
  */
-const FOTO_PADAT = 20; // lebih dari ini: semua foto lampiran dijadikan satu halaman
+const FOTO_PADAT = 20; // lebih dari ini: semua foto dimuat di halaman pertama
 const Desain = (() => {
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -127,16 +127,13 @@ const Desain = (() => {
     const tSel = Math.round((tAktual - tTarget) * 100) / 100;
     const kit = (key) => (info.kelengkapan || []).flatMap((k) => k[key]).map((r) => ({ nama: r.nama, jumlah: fmt.qty(r.jumlah), satuan: r.satuan }));
     const total = (key) => fmt.qty((info.kelengkapan || []).reduce((s, k) => s + (k.total[key] || 0), 0));
-    // Foto lampiran: 6 per halaman. Bila foto sangat banyak (lebih dari FOTO_PADAT), semuanya dimuat
-    // dalam SATU halaman lampiran: jumlah kolom bertambah dan tinggi foto mengecil agar tanda tangan tetap muat.
-    const lampiran = [];
-    const sisa = photos.slice(4);
+    // Foto: 4 di halaman pertama + lampiran 6 per halaman. Bila foto lebih dari FOTO_PADAT, SEMUA foto masuk
+    // halaman pertama (bersama tabel data dan tanda tangan): jumlah kolom menyesuaikan, foto mengecil mengisi sisa halaman.
     const padat = photos.length > FOTO_PADAT;
-    const per = padat ? Math.max(sisa.length, 1) : 6;
-    const kolom = !padat ? 2 : sisa.length <= 12 ? 3 : sisa.length <= 20 ? 4 : sisa.length <= 30 ? 5 : 6;
-    const baris = Math.ceil(Math.min(per, sisa.length) / kolom) || 1;
-    const tinggi = padat ? Math.max(70, Math.min(200, Math.floor((780 - (baris - 1) * 10) / baris))) : 200;
-    for (let i = 0; i < sisa.length; i += per) lampiran.push({ kolom, tinggi, foto: sisa.slice(i, i + per).map((p, n) => ({ src: p.data, no: i + n + 5 })), terakhir: i + per >= sisa.length });
+    const utama = padat ? photos : photos.slice(0, 4);
+    const lampiran = [];
+    if (!padat) for (let i = 4; i < photos.length; i += 6) lampiran.push({ kolom: 2, tinggi: 200, foto: photos.slice(i, i + 6).map((p, n) => ({ src: p.data, no: i + n + 1 })), terakhir: i + 6 >= photos.length });
+    const kolomUtama = Math.max(Math.ceil(Math.sqrt(photos.length * 2.6)), 4);
     const rencanaAktual = { rencana: '#2f5597', aktual: '#ed7d31' };
     return {
       judul_proyek: d.judul_proyek, instansi: d.nama_instansi || info.instansi || '', nama_instansi: d.nama_instansi || info.instansi || '',
@@ -157,7 +154,7 @@ const Desain = (() => {
       total_bobot: fmt.num(sum('bobot', (r) => cents(r.bobot))), total_sd_kemarin: fmt.num(sum('', (r) => cents(r.sd_kemarin))), total_hari_ini: fmt.num(sum('', (r) => cents(r.hari_ini))),
       total_aktual: fmt.num(tAktual), total_target: fmt.num(tTarget), total_selisih: fmt.num(tSel), total_selisih_tanda: signed(tSel), total_negatif: tSel < 0,
       personel: kit('personel'), alat: kit('alat'), barang: kit('barang'), total_personel: total('personel'), total_alat: total('alat'), total_barang: total('barang'),
-      foto: photos.map((p, i) => ({ src: p.data, no: i + 1 })), foto_utama: photos.slice(0, 4).map((p, i) => ({ src: p.data, no: i + 1 })),
+      foto: photos.map((p, i) => ({ src: p.data, no: i + 1 })), foto_utama: utama.map((p, i) => ({ src: p.data, no: i + 1 })), foto_padat: padat, kolom_utama: kolomUtama,
       halaman_foto: lampiran, ada_halaman_foto: lampiran.length > 0, tanpa_halaman_foto: lampiran.length === 0, jumlah_foto: photos.length, tanpa_foto: photos.length === 0,
       grafik_scurve: curveSvg(d.kurva, d.hari_ke, rencanaAktual),
       grafik_scurve_modern: curveSvg(d.kurva, d.hari_ke, { rencana: '#2563EB', aktual: '#C8102E', titik: true })

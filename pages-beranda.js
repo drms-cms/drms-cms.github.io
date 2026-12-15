@@ -106,15 +106,13 @@ App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
   $('[data-tgl]', view).textContent = fmtDate(d.tanggal);
   const dash = $('[data-dash]', view);
   dash.innerHTML = `
-    <div class="pas-grid">
-      ${statCard('blue', 'kanban-fill', d.proyek_aktif, 'Proyek aktif', `dari ${d.proyek_total} proyek`)}
-      ${statCard('green', 'check2-circle', `${fmtNum(d.rata_progres)}%`, 'Rata-rata progres', `${d.proyek_selesai} proyek selesai`)}
-      ${statCard('amber', 'journal-check', d.proyek_aktif ? `${d.sudah_lapor}/${d.proyek_aktif}` : '—', 'Laporan hari ini', d.proyek_aktif && d.sudah_lapor < d.proyek_aktif ? `${d.proyek_aktif - d.sudah_lapor} belum diisi` : d.proyek_aktif ? 'semua sudah' : '')}
-      ${statCard('red', 'exclamation-triangle-fill', d.proyek_terlambat, 'Proyek terlambat', d.proyek_terlambat ? 'perlu perhatian' : 'tidak ada')}
-    </div>
-    <h2>Status proyek</h2>
-    <div class="status-grid">${Object.entries(STATUS_PROYEK).map(([k, s]) => `<button type="button" class="status-card" data-status="${k}">
-      ${icon(s.icon, s.color)}<strong>${d.status[k]}</strong><span>${esc(s.label)}</span></button>`).join('')}</div>
+    <h2>Ringkasan proyek <small class="muted">(${d.proyek_total} proyek)</small></h2>
+    <div class="pas-grid">${[['berjalan', 'blue', 'play-circle-fill', 'Berjalan'], ['terlambat', 'red', 'exclamation-triangle-fill', 'Terlambat'], ['selesai', 'green', 'check-circle-fill', 'Selesai'], ['belum', 'amber', 'hourglass-split', 'Belum mulai']]
+      .map(([k, tone, ico, label]) => `<button type="button" class="pas pas-${tone}" data-status="${k}" aria-label="${label}: ${d.status[k]} proyek. Ketuk untuk menyaring jadwal">
+        <i class="bi bi-${ico}" aria-hidden="true"></i><strong>${d.status[k]}</strong><span>${label}</span></button>`).join('')}</div>
+    <div class="card"><div class="row"><span>Rata-rata progres semua proyek</span><strong>${fmtNum(d.rata_progres)}%</strong></div>${progressBar(d.rata_progres)}
+      <div class="row" style="margin-top:10px"><span>Laporan hari ini</span><strong>${d.proyek_aktif ? `${d.sudah_lapor} dari ${d.proyek_aktif} proyek` : 'Tidak ada proyek berjalan'}</strong></div>
+      ${d.proyek_aktif && d.sudah_lapor < d.proyek_aktif ? `<div class="muted">${d.proyek_aktif - d.sudah_lapor} proyek belum diisi laporannya hari ini.</div>` : ''}</div>
     <div class="card"><h3>Monitoring Progres</h3>${workloadChart(d.beban)}</div>
     <div class="card"><div class="row"><h3>Jadwal proyek</h3>
       <select data-tl-status aria-label="Saring status"><option value="">Semua status</option>${Object.entries(STATUS_PROYEK).map(([k, s]) => `<option value="${k}">${esc(s.label)}</option>`).join('')}</select></div>
@@ -127,6 +125,7 @@ App.route(/^\/beranda$/, 'Beranda', 'beranda', async (view) => {
     const b = e.target.closest('[data-status]');
     if (!b) return;
     sel.value = sel.value === b.dataset.status ? '' : b.dataset.status;
+    $$('[data-status]', dash).forEach((x) => x.setAttribute('aria-pressed', x.dataset.status === sel.value));
     draw();
     $('[data-tl]', dash).scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
