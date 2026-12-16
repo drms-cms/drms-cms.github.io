@@ -373,6 +373,7 @@ function wizard(view, data, { id, baru }) {
           <label class="btn">${icon('camera-fill')} Ambil Foto<input type="file" accept="image/*" capture="environment" class="visually-hidden" data-file></label>
           <label class="btn alt">${icon('images')} Pilih dari Galeri<input type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple class="visually-hidden" data-file></label></div>
         <div data-photo-status aria-live="polite"></div><div class="photos" data-photos></div></div>
+      <h2>Pratinjau Dokumentasi</h2><div class="card" data-dokprev></div>
       <h2>Durasi proyek</h2>${durationCard(data)}
       <h2>S-Curve</h2><div class="card chart" data-chart></div>
     </section>
@@ -421,7 +422,7 @@ function wizard(view, data, { id, baru }) {
     $('[data-next]', form).hidden = n !== 2;
     $('.sticky button[type=submit]', form).hidden = n !== 3;
     window.scrollTo(0, 0);
-    if (n === 3) curveNow();
+    if (n === 3) { curveNow(); dok.soon(); }
   }
 
   function checkProgress() {
@@ -469,9 +470,11 @@ function wizard(view, data, { id, baru }) {
   function drawPhotos() {
     grid.innerHTML = existing.map((f) => photoTile(f.id_foto, f.src, f.rotasi)).join('')
       + queue.map((q) => photoTile(q.id, q.src, q.rotasi, `<div class="hint">${q.error ? `${icon('exclamation-triangle-fill', 'red')} Gagal diunggah` : 'Belum diunggah'}</div>`, true, true)).join('');
+    dok.soon();
   }
+  const dok = dokPreviewFor(() => ({ box: $('[data-dokprev]', form), data, form, rows, existing, queue }));
   drawPhotos();
-  loadPhotos(grid, existing);
+  loadPhotos(grid, existing).then(dok.soon);
 
   form.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-file]')) return;

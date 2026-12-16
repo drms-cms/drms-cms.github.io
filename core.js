@@ -293,7 +293,9 @@ function paintAccount() {
   if (!s) return;
   $('#nav-report').style.visibility = can('laporan.isi') ? '' : 'hidden';
   paintAvatar($('#akun-btn'), s.user, avatarCache.get(s.user.id_user).data);
-  $('#akun-btn').setAttribute('aria-label', `Pengaturan akun ${s.user.nama_lengkap}`);
+  $('#akun-btn').setAttribute('aria-label', `Menu akun ${s.user.nama_lengkap}`);
+  $('#akun-btn').setAttribute('aria-haspopup', 'menu');
+  $('#akun-btn').setAttribute('aria-expanded', accountMenu.isOpen() ? 'true' : 'false');
 }
 
 // Satu panggilan 'app.init' membawa user, izin, notifikasi, dan avatar (hanya bila berubah).
@@ -322,6 +324,78 @@ async function openBell() {
     <form method="dialog" class="actions"><button class="btn alt">Tutup</button></form>`;
   dlg.showModal();
 }
+
+/* ---------- Menu foto profil: Profil, Mode gelap (siang/malam), Keluar ---------- */
+
+async function keluar() {
+  try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
+  store.session = null;
+  location.hash = '#/login';
+}
+
+const SAKLAR_SVG = `<svg class="sk-matahari" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5.2" fill="#FBBF24"/><g stroke="#FBBF24" stroke-width="2" stroke-linecap="round"><path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2.1 2.1M22.4 22.4l2.1 2.1M7.5 24.5l2.1-2.1M22.4 9.6l2.1-2.1"/></g></svg>
+  <svg class="sk-bulan" viewBox="0 0 32 32" aria-hidden="true"><path d="M20.5 22.5A9 9 0 0 1 12 7.2a9 9 0 1 0 11.8 11.8 9 9 0 0 1-3.3 3.5z" fill="#E2E8F0"/><g fill="#E2E8F0"><circle cx="24" cy="8" r="1.1"/><circle cx="27" cy="15" r=".9"/><circle cx="19" cy="5" r=".8"/></g></svg>`;
+
+const accountMenu = {
+  el: null,
+  isOpen() { return !!this.el && !this.el.hidden; },
+  build() {
+    const el = document.createElement('div');
+    el.id = 'akun-menu';
+    el.className = 'akun-menu';
+    el.setAttribute('role', 'menu');
+    el.hidden = true;
+    el.addEventListener('click', (e) => e.stopPropagation());
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { this.close(true); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const items = $$('[role^="menuitem"]', el);
+        const at = items.indexOf(document.activeElement);
+        items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+      }
+    });
+    document.body.append(el);
+    document.addEventListener('click', () => this.close());
+    this.el = el;
+  },
+  paint() {
+    const u = store.session?.user;
+    if (!u) return;
+    const gelap = theme.dark;
+    this.el.innerHTML = `<div class="am-head"><strong>${esc(u.nama_lengkap)}</strong><span class="muted">${esc(u.role)}</span></div>
+      <button type="button" role="menuitem" class="am-item" data-am="profil">${icon('person-circle', 'blue')}<span>Profil</span></button>
+      <button type="button" role="menuitemcheckbox" aria-checked="${gelap}" class="am-item" data-am="gelap">
+        <span class="am-label">${icon('moon-stars-fill', 'purple')}<span>Mode gelap<small>${gelap ? 'Malam' : 'Siang'}</small></span></span>
+        <span class="saklar${gelap ? ' malam' : ''}" aria-hidden="true">${SAKLAR_SVG}<span class="knob"></span></span></button>
+      <button type="button" role="menuitem" class="am-item am-keluar" data-am="keluar">${icon('box-arrow-right', 'red')}<span>Keluar</span></button>`;
+    $('[data-am="profil"]', this.el).addEventListener('click', () => { this.close(); location.hash = '#/akun'; });
+    $('[data-am="gelap"]', this.el).addEventListener('click', () => {
+      theme.dark = !theme.dark;
+      const b = $('[data-am="gelap"]', this.el);
+      b.setAttribute('aria-checked', theme.dark);
+      $('.saklar', b).classList.toggle('malam', theme.dark);
+      $('small', b).textContent = theme.dark ? 'Malam' : 'Siang';
+    });
+    $('[data-am="keluar"]', this.el).addEventListener('click', (e) => { e.currentTarget.disabled = true; this.close(); keluar(); });
+  },
+  open() {
+    if (!this.el) this.build();
+    this.paint();
+    const r = $('#akun-btn').getBoundingClientRect();
+    this.el.style.top = `${Math.round(r.bottom + 6)}px`;
+    this.el.hidden = false;
+    $('#akun-btn').setAttribute('aria-expanded', 'true');
+    $('[role^="menuitem"]', this.el)?.focus();
+  },
+  close(refocus) {
+    if (!this.isOpen()) return;
+    this.el.hidden = true;
+    $('#akun-btn').setAttribute('aria-expanded', 'false');
+    if (refocus) $('#akun-btn').focus();
+  },
+  toggle() { if (this.isOpen()) this.close(); else this.open(); }
+};
 
 const App = {
   routes: [],
@@ -369,7 +443,8 @@ const App = {
       else location.hash = '#/laporan/baru';
     });
     $('#bell').addEventListener('click', openBell);
-    $('#akun-btn').addEventListener('click', () => { location.hash = '#/akun'; });
+    $('#akun-btn').addEventListener('click', (e) => { e.stopPropagation(); accountMenu.toggle(); });
+    window.addEventListener('hashchange', () => accountMenu.close());
     this.render();
   }
 };

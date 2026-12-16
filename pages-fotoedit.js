@@ -221,3 +221,122 @@ App.route(/^\/pengaturan\/foto$/, 'Pengaturan Edit Foto', 'lainnya', async (view
     toast('Pengaturan edit foto disimpan.');
   });
 }, { guard: isSA });
+
+/* ---------- Pratinjau Dokumentasi di form laporan ---------- */
+// Pratinjau memakai template yang sedang aktif (sama dengan hasil cetak) dan foto yang ada sekarang,
+// termasuk yang belum diunggah. Hanya bagian DOCUMENTATION yang ditampilkan.
+
+const dokFotoCache = new Map();
+async function dokFoto(src, rotasi) {
+  const key = `${rotasi}:${src.length}:${src.slice(-40)}`;
+  if (!dokFotoCache.has(key)) dokFotoCache.set(key, rotatedPhoto(src.split(',')[1], rotasi || 0));
+  return dokFotoCache.get(key);
+}
+
+let dokTema = null; // { projectId, promise }
+function dokBahan(idProyek) {
+  if (dokTema?.id !== idProyek) {
+    dokTema = {
+      id: idProyek,
+      promise: Promise.all([api('laporan.tema', { id_perencanaan: idProyek }), getLogo(), api('template.get')])
+        .then(([tema, logo, std]) => ({ ...tema, logo: logo.data, std }))
+        .catch((err) => { dokTema = null; throw err; })
+    };
+  }
+  return dokTema.promise;
+}
+
+/** Tampilkan hanya bagian DOCUMENTATION dari hasil template. Mengembalikan jumlah halaman lanjutan. */
+function mountDokFrame(box, html, { penuh = false } = {}) {
+  return new Promise((resolve) => {
+    box.innerHTML = '<div class="dok-frame"><iframe title="Pratinjau dokumentasi" sandbox="allow-same-origin"></iframe></div>';
+    const wrap = $('.dok-frame', box), frame = $('iframe', wrap);
+    const PAGE_W = 840;
+    frame.style.width = `${PAGE_W}px`;
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      const root = doc.documentElement;
+      const hdr = doc.querySelector('.doc-hdr')
+        || [...doc.body.querySelectorAll('*')].find((el) => !el.children.length && /^(documentation|dokumentasi)$/i.test(el.textContent.trim()));
+      const page = hdr?.closest('.halaman') || null;
+      const full = Math.max(root.scrollHeight, doc.body?.scrollHeight || 0);
+      const top = hdr ? hdr.getBoundingClientRect().top + doc.defaultView.scrollY : 0;
+      const bottom = page ? page.getBoundingClientRect().bottom + doc.defaultView.scrollY : full;
+      const scale = penuh ? 1 : Math.min(1, wrap.clientWidth / PAGE_W);
+      frame.style.height = `${full}px`;
+      frame.style.transform = `translateY(${-top * scale}px) scale(${scale})`;
+      wrap.style.height = `${Math.ceil((bottom - top) * scale)}px`;
+      if (penuh) { wrap.style.width = `${PAGE_W}px`; }
+      const sisa = page ? [...doc.querySelectorAll('.halaman')].filter((el) => el !== page && el.getBoundingClientRect().top > bottom - 2).length : 0;
+      resolve(sisa);
+    }, { once: true });
+    frame.srcdoc = html;
+  });
+}
+
+/** Tampilan standar (tanpa template khusus): meniru kisi foto pada PDF standar. */
+function dokStandar(box, std, photos) {
+  const [pw] = paperSize(std);
+  const lebar = pw * 10 - (std.margin_kiri + std.margin_kanan) * 10;
+  const kolom = lebar >= 150 ? 3 : 2;
+  box.innerHTML = `<div class="dok-std" style="--kolom:${kolom}"><div class="dok-std-h">Dokumentasi</div><div class="dok-std-g">
+    ${photos.map((p, i) => `<div class="dok-std-c"><img src="${p.data}" alt="Foto ${i + 1}"></div>`).join('')}</div></div>`;
+}
+
+function dokPreviewFor(get) {
+  let timer = 0, seq = 0;
+  async function jalan() {
+    const { box, data, form, rows, existing, queue } = get();
+    if (!box || !box.isConnected || $('[data-step="3"]', form).hidden) return;
+    const mine = ++seq;
+    const list = [...existing.filter((f) => f.src), ...queue.filter((q) => q.src)];
+    const menunggu = existing.length - existing.filter((f) => f.src).length;
+    if (!list.length) {
+      box.innerHTML = `<p class="muted">${icon('image', 'gray')} ${menunggu ? 'Memuat foto…' : 'Belum ada foto. Pilih foto di atas, pratinjau muncul di sini.'}</p>`;
+      return;
+    }
+    if (!box.firstElementChild || box.dataset.siap !== '1') box.innerHTML = `<div class="hint">Menyiapkan pratinjau…</div>`;
+    try {
+      const [bahan, photos] = await Promise.all([dokBahan(data.id_perencanaan), Promise.all(list.map((f) => dokFoto(f.src, f.rotasi)))]);
+      if (mine !== seq || !box.isConnected) return;
+      const tpl = bahan.template_aktif;
+      const head = tpl ? `${icon('layout-text-window-reverse', 'purple')} Memakai template: <strong>${esc(tpl.nama)}</strong>` : `${icon('file-earmark-pdf', 'red')} Memakai tampilan standar`;
+      const catatan = menunggu ? `<div class="hint">${menunggu} foto lama masih dimuat…</div>` : '';
+      box.innerHTML = `<div class="hint dok-head">${head} · ${photos.length} foto</div>${catatan}<div data-dokbox></div><div data-dokinfo></div>`;
+      box.dataset.siap = '1';
+      const inner = $('[data-dokbox]', box);
+      if (!tpl) { dokStandar(inner, bahan.std, photos); return; }
+      const d = {
+        judul_proyek: data.judul_proyek, nama_instansi: data.nama_instansi, tanggal: data.tanggal, hari_ke: data.hari_ke, total_durasi: data.total_durasi,
+        tanggal_mulai: data.tanggal_mulai, tanggal_selesai: data.tanggal_selesai, sisa_waktu: data.sisa_waktu, badge: {},
+        header: Object.fromEntries(['cuaca_pagi', 'cuaca_siang', 'cuaca_malam', 'aktivitas_hari_ini', 'aktivitas_besok'].map((k) => [k, form.elements[k]?.value ?? ''])),
+        rows: rows.map((r) => ({ id_item: r.id_item, nama_pekerjaan: r.nama_pekerjaan, bobot: r.bobot, sd_kemarin: r.sd_kemarin, hari_ini: r.hari_ini, target: r.target })),
+        kurva: data.kurva, foto: []
+      };
+      const html = withPrint(fillTemplate(tpl.html, { d, info: bahan.info, profil: bahan.profil, photos, logo: bahan.logo }).html);
+      const sisa = await mountDokFrame(inner, html);
+      if (mine !== seq) return;
+      $('[data-dokinfo]', box).innerHTML = `${sisa ? `<div class="hint">${icon('files', 'blue')} Foto lanjutan ada di ${sisa} halaman berikutnya (tidak ditampilkan di sini).</div>` : ''}
+        <button type="button" class="btn alt block" data-dokfull>${icon('arrows-fullscreen', 'blue')} Lihat ukuran penuh</button>`;
+      $('[data-dokfull]', box).addEventListener('click', () => dokPenuh(html));
+    } catch (err) {
+      if (mine === seq && box.isConnected) box.innerHTML = errorBox(`Pratinjau tidak bisa dibuat: ${err.message}`);
+    }
+  }
+  return { soon() { clearTimeout(timer); timer = setTimeout(jalan, 300); } };
+}
+
+async function dokPenuh(html) {
+  const root = document.createElement('div');
+  root.className = 'fe dok-full';
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Pratinjau dokumentasi ukuran penuh');
+  root.innerHTML = `<header><button type="button" class="btn alt" data-x>${icon('x-lg', 'red')} Tutup</button><strong>Ukuran penuh</strong><span></span></header>
+    <p class="hint fe-hint">Geser untuk melihat. Cubit untuk memperbesar.</p><div class="dok-scroll"><div data-b></div></div>`;
+  document.body.append(root);
+  document.body.classList.add('fe-open');
+  const tutup = () => { document.body.classList.remove('fe-open'); root.remove(); };
+  $('[data-x]', root).addEventListener('click', tutup);
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup(); });
+  $('[data-x]', root).focus();
+  await mountDokFrame($('[data-b]', root), html, { penuh: true });
+}

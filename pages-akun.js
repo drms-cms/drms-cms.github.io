@@ -124,9 +124,7 @@ App.route(/^\/akun$/, 'Pengaturan Akun', 'akun', (view) => {
   $('[data-dark]', view).addEventListener('change', (e) => { theme.dark = e.target.checked; });
   $('[data-logout]', view).addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
-    try { await api('auth.logout'); } catch { /* sesi lokal tetap dihapus */ }
-    store.session = null;
-    location.hash = '#/login';
+    await keluar();
   });
 });
 

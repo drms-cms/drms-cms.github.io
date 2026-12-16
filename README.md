@@ -37,6 +37,12 @@ GitHub Pages — ganti: `index.html`, `app.css`, `core.js`, `pages-umum.js`, `pa
 
 Penyetelan cache Beranda: `DASH_TTL` di `Dashboard.gs` (detik; 0 = selalu hitung ulang).
 
+## Revisi 9 – Pratinjau dokumentasi dan menu foto profil
+
+- Form laporan (langkah 2) punya bagian **Pratinjau Dokumentasi** di bawah unggah foto. Isinya bagian DOCUMENTATION dari **template yang sedang aktif** (sama dengan hasil cetak, termasuk mode padat), atau tampilan standar bila tidak ada template aktif. Foto lama dan foto yang belum diunggah ikut tampil, dan pratinjau berubah saat foto ditambah, dihapus, diputar, atau diatur. Ada tombol "Lihat ukuran penuh".
+- Server: route baru `laporan.tema`.
+- Foto profil di atas kini membuka menu: **Profil**, **Mode gelap** (saklar siang/malam), **Keluar**.
+
 ## Revisi 8 – Edit foto
 
 - Menu baru **Lainnya → Pengaturan Edit Foto** (khusus Superadmin): saklar utama + saklar Potong foto, Perbesar/perkecil, Atur bebas. Memutar foto selalu tersedia.
