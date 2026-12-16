@@ -27,6 +27,7 @@ App.route(/^\/login$/, 'Masuk', '', (view) => {
   });
   bindForm(form, async () => {
     store.session = await api('auth.login', { username: form.username.value, password: form.password.value });
+    syncTema(store.session.tema);
     location.hash = '#/beranda';
   });
 });

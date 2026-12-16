@@ -65,12 +65,7 @@ App.route(/^\/akun$/, 'Pengaturan Akun', 'akun', (view) => {
     <form class="card" data-f-reset><div data-error></div>
       <p class="muted">Mengembalikan password ke <strong>user123</strong>. Segera ganti lagi dengan password yang hanya Anda yang tahu.</p>
       ${passField('lama', 'Password saat ini', 'current-password')}
-      <button type="submit" class="btn alt block">Kembalikan ke user123</button></form>
-
-    <h2>Tampilan</h2>
-    <div class="card"><label class="check"><input type="checkbox" data-dark ${theme.dark ? 'checked' : ''}> ${icon('moon-stars-fill', 'purple')} Mode gelap</label>
-      <div class="hint">Berlaku di perangkat ini saja.</div></div>
-    <button type="button" class="btn alt danger block" data-logout>${icon('box-arrow-right')} Keluar</button>`;
+      <button type="submit" class="btn alt block">Kembalikan ke user123</button></form>`;
 
   bindEyes(view);
   const av = $('[data-av]', view);
@@ -121,11 +116,6 @@ App.route(/^\/akun$/, 'Pengaturan Akun', 'akun', (view) => {
     toast('Password sekarang user123. Segera ganti password.');
   });
 
-  $('[data-dark]', view).addEventListener('change', (e) => { theme.dark = e.target.checked; });
-  $('[data-logout]', view).addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
-    await keluar();
-  });
 });
 
 /* ---------- Hak Akses (RBAC) ---------- */

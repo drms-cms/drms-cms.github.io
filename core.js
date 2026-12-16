@@ -24,6 +24,8 @@ const theme = {
   apply(on = this.dark) { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }
 };
 theme.apply();
+// Tema juga disimpan di akun (sheet preferensi) supaya ikut ke perangkat lain. Nilai dari server dipakai bila ada.
+function syncTema(t) { if ((t === 'gelap' || t === 'terang') && theme.dark !== (t === 'gelap')) theme.dark = t === 'gelap'; }
 
 const store = {
   get session() { try { return JSON.parse(sessionStorage.getItem('sesi')); } catch { return null; } },
@@ -307,7 +309,8 @@ async function refreshBell(force) {
   let init;
   try { init = await api('app.init', { avatar_versi: avatarCache.get(id).versi }); } catch { return; }
   if (!store.session) return;
-  store.session = { ...store.session, user: init.user, izin: init.izin, fitur: init.fitur };
+  store.session = { ...store.session, user: init.user, izin: init.izin, fitur: init.fitur, tema: init.tema };
+  syncTema(init.tema);
   if (init.avatar !== undefined) avatarCache.set(id, { versi: init.avatar_versi, data: init.avatar });
   notices = init.notif;
   paintBell();
@@ -370,14 +373,17 @@ const accountMenu = {
         <span class="saklar${gelap ? ' malam' : ''}" aria-hidden="true">${SAKLAR_SVG}<span class="knob"></span></span></button>
       <button type="button" role="menuitem" class="am-item am-keluar" data-am="keluar">${icon('box-arrow-right', 'red')}<span>Keluar</span></button>`;
     $('[data-am="profil"]', this.el).addEventListener('click', () => { this.close(); location.hash = '#/akun'; });
+    $('[data-am="keluar"]', this.el).addEventListener('click', (e) => { e.currentTarget.disabled = true; this.close(); keluar(); });
     $('[data-am="gelap"]', this.el).addEventListener('click', () => {
       theme.dark = !theme.dark;
+      const tema = theme.dark ? 'gelap' : 'terang';
+      if (store.session) store.session = { ...store.session, tema };
+      api('akun.tema.save', { tema }).catch(() => toast('Tema tersimpan di perangkat ini, tetapi belum tersimpan ke akun. Periksa sinyal.'));
       const b = $('[data-am="gelap"]', this.el);
       b.setAttribute('aria-checked', theme.dark);
       $('.saklar', b).classList.toggle('malam', theme.dark);
       $('small', b).textContent = theme.dark ? 'Malam' : 'Siang';
     });
-    $('[data-am="keluar"]', this.el).addEventListener('click', (e) => { e.currentTarget.disabled = true; this.close(); keluar(); });
   },
   open() {
     if (!this.el) this.build();

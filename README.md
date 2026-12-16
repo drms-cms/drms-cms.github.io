@@ -37,6 +37,12 @@ GitHub Pages — ganti: `index.html`, `app.css`, `core.js`, `pages-umum.js`, `pa
 
 Penyetelan cache Beranda: `DASH_TTL` di `Dashboard.gs` (detik; 0 = selalu hitung ulang).
 
+## Revisi 10 – PWA dan tema tersimpan di akun
+
+- PWA: `manifest.json`, `sw.js`, banner pasang di `index.html` (petunjuk manual untuk iPhone), aturan cetak di `app.css`.
+- Mode gelap kini tersimpan per user di sheet baru `preferensi` (dibuat otomatis) dan ikut ke perangkat lain saat login. Route baru `akun.tema.save`.
+- Halaman Profil: bagian Tampilan dan tombol Keluar dihapus (Mode gelap dan Keluar ada di menu foto profil).
+
 ## Revisi 9 – Pratinjau dokumentasi dan menu foto profil
 
 - Form laporan (langkah 2) punya bagian **Pratinjau Dokumentasi** di bawah unggah foto. Isinya bagian DOCUMENTATION dari **template yang sedang aktif** (sama dengan hasil cetak, termasuk mode padat), atau tampilan standar bila tidak ada template aktif. Foto lama dan foto yang belum diunggah ikut tampil, dan pratinjau berubah saat foto ditambah, dihapus, diputar, atau diatur. Ada tombol "Lihat ukuran penuh".

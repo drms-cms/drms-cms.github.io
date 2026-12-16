@@ -412,3 +412,12 @@ body.fe-open { overflow: hidden; }
 .saklar.malam .sk-bulan { opacity: 1; }
 .saklar.malam .knob { right: calc(100% - 28px); background: #F8FAFC; }
 @media (prefers-reduced-motion: reduce) { .saklar, .saklar *, .saklar .knob { transition: none; } }
+
+.pwa-card { margin: 8px 12px 0; }
+.pwa-card .row { display: flex; align-items: center; gap: 10px; }
+.pwa-card .row > i { font-size: 1.6rem; }
+.pwa-actions { margin-top: 8px; }
+
+@media print {
+  .appbar, .nav, .sticky, #pwa-install-card, .akun-menu { display: none !important; }
+}
