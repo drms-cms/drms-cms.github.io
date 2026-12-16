@@ -35,6 +35,8 @@ const store = {
 const role = () => store.session?.user.role;
 const isSA = () => role() === 'Superadmin';
 // Izin per role diatur Superadmin (RBAC); Superadmin selalu boleh. Daftar izin ikut sesi dan diperbarui di latar.
+// Fitur edit foto: menyala bila Superadmin belum mematikannya (belum diketahui = menyala).
+const fiturFoto = (k = 'edit_foto') => store.session?.fitur?.[k] !== false;
 const can = (key) => isSA() || !!store.session?.izin?.includes(key);
 
 const avatarCache = {
@@ -303,7 +305,7 @@ async function refreshBell(force) {
   let init;
   try { init = await api('app.init', { avatar_versi: avatarCache.get(id).versi }); } catch { return; }
   if (!store.session) return;
-  store.session = { ...store.session, user: init.user, izin: init.izin };
+  store.session = { ...store.session, user: init.user, izin: init.izin, fitur: init.fitur };
   if (init.avatar !== undefined) avatarCache.set(id, { versi: init.avatar_versi, data: init.avatar });
   notices = init.notif;
   paintBell();

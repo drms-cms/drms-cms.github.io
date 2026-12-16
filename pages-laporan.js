@@ -141,9 +141,10 @@ async function compressPhoto(file) {
   }
 }
 
-const photoTile = (key, src, rot, extra = '', actions = true) => `<figure data-photo="${esc(key)}">
+const photoTile = (key, src, rot, extra = '', actions = true, editable = false) => `<figure data-photo="${esc(key)}">
   <div class="thumb">${src ? `<img src="${src}" alt="Foto dokumentasi" style="transform:rotate(${rot}deg)">` : '<div class="skeleton"></div>'}</div>
   ${extra}${actions ? `<div class="row"><button type="button" class="icon-btn" data-rotate aria-label="Putar 90 derajat">${icon('arrow-clockwise', 'blue')}</button>
+  ${editable && fiturFoto() ? `<button type="button" class="icon-btn" data-edit aria-label="Atur foto: potong, perbesar, geser">${icon('crop', 'orange')}</button>` : ''}
   <button type="button" class="icon-btn" data-drop aria-label="Hapus foto">${icon('trash-fill', 'red')}</button></div>` : ''}</figure>`;
 
 // Foto privat di Drive: diambil berkelompok (lihat fotoFetch) dan tampil satu per satu begitu tiba.
@@ -467,7 +468,7 @@ function wizard(view, data, { id, baru }) {
   const status = $('[data-photo-status]', form);
   function drawPhotos() {
     grid.innerHTML = existing.map((f) => photoTile(f.id_foto, f.src, f.rotasi)).join('')
-      + queue.map((q) => photoTile(q.id, q.src, q.rotasi, `<div class="hint">${q.error ? `${icon('exclamation-triangle-fill', 'red')} Gagal diunggah` : 'Belum diunggah'}</div>`)).join('');
+      + queue.map((q) => photoTile(q.id, q.src, q.rotasi, `<div class="hint">${q.error ? `${icon('exclamation-triangle-fill', 'red')} Gagal diunggah` : 'Belum diunggah'}</div>`, true, true)).join('');
   }
   drawPhotos();
   loadPhotos(grid, existing);
@@ -487,7 +488,7 @@ function wizard(view, data, { id, baru }) {
     let next = 0;
     const worker = async () => {
       for (let i = next++; i < todo.length; i = next++) {
-        try { results[i] = { id: newId('FTO'), nama: todo[i].name, src: await compressPhoto(todo[i]), rotasi: 0 }; }
+        try { results[i] = { id: newId('FTO'), nama: todo[i].name, src: await compressPhoto(todo[i]), rotasi: 0, orig: todo[i] }; }
         catch (err) { errors.push(`${todo[i].name}: ${err.message}`); }
         done++;
         status.innerHTML = `<div class="hint">Memproses foto ${done} dari ${todo.length}…</div>`;
@@ -506,6 +507,11 @@ function wizard(view, data, { id, baru }) {
     const q = queue.find((x) => x.id === photoId);
     const f = existing.find((x) => x.id_foto === photoId);
     const rotate = btn.matches('[data-rotate]');
+    if (btn.matches('[data-edit]') && q) {
+      const hasil = await aturFoto(q.orig || q.src, q.rotasi);
+      if (hasil) { q.src = hasil; q.rotasi = 0; q.orig = null; q.error = ''; drawPhotos(); }
+      return;
+    }
     btn.disabled = true;
     try {
       if (q) {

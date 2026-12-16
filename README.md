@@ -37,6 +37,13 @@ GitHub Pages — ganti: `index.html`, `app.css`, `core.js`, `pages-umum.js`, `pa
 
 Penyetelan cache Beranda: `DASH_TTL` di `Dashboard.gs` (detik; 0 = selalu hitung ulang).
 
+## Revisi 8 – Edit foto
+
+- Menu baru **Lainnya → Pengaturan Edit Foto** (khusus Superadmin): saklar utama + saklar Potong foto, Perbesar/perkecil, Atur bebas. Memutar foto selalu tersedia.
+- Di form laporan, foto yang belum diunggah punya tombol **Atur foto**: bentuk bingkai (Asli, 4:3, 3:4, 1:1, 16:9, Bebas), zoom (tombol, penggeser, cubit), geser, **Muat** (seluruh foto terlihat, tepi putih), **Isi**, putar, Ulangi.
+- Hasil tetap dikecilkan otomatis (maks. 1024 px, ≤100 KB), jadi unggahan tetap ringan.
+- Foto yang sudah tersimpan di server hanya bisa diputar atau dihapus.
+
 ## Revisi 7
 
 Apps Script — ganti: `Code.gs`, `Db.gs`, `Dashboard.gs`, `Foto.gs`, `Kelengkapan.gs`, `Laporan.gs`, `Template.gs`, lalu deploy versi baru.

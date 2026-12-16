@@ -356,3 +356,24 @@ table.rbac th:first-child { width: 38%; } table.rbac thead th { font-size: .68re
 button.pas { border: 0; text-align: left; font: inherit; cursor: pointer; width: 100%; }
 button.pas:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }
 button.pas[aria-pressed="true"] { box-shadow: 0 0 0 3px currentColor; }
+
+/* Editor foto (Revisi 8) */
+body.fe-open { overflow: hidden; }
+.fe { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--surface); color: var(--teks); padding-top: env(safe-area-inset-top); }
+.fe > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--garis); }
+.fe > header .btn { min-height: 44px; padding: 0 12px; }
+.fe-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #0F172A; }
+.fe-stage canvas { position: absolute; inset: 0; display: block; touch-action: none; cursor: grab; }
+.fe-muat { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+.fe-hint { flex: none; margin: 4px 12px 4px; text-align: center; font-size: .8rem; min-height: 1.4em; }
+.fe-tools { flex: none; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--garis); display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.fe-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.fe-row .chip { flex-direction: row; align-items: center; justify-content: center; min-width: 52px; padding: 6px 12px; }
+.fe-row .chip[aria-checked="true"] { background: #2563EB; border-color: #2563EB; color: #fff; }
+.fe-row .btn { min-height: 44px; padding: 0 12px; font-size: .85rem; flex: 1 1 auto; justify-content: center; }
+.fe-zoom { flex-wrap: nowrap; }
+.fe-zoom input[type=range] { flex: 1; min-width: 0; height: 44px; }
+.fe-zoom .muted { min-width: 46px; text-align: right; font-size: .8rem; }
+.sub-switch { margin-left: 16px; padding-left: 12px; border-left: 3px solid var(--garis); }
+.sub-switch.mati { opacity: .45; }
+@media (min-width: 720px) { .fe { max-width: 640px; margin: 0 auto; border-left: 1px solid var(--garis); border-right: 1px solid var(--garis); } }
