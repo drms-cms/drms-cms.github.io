@@ -78,7 +78,7 @@ App.route(/^\/drive$/, 'Manajemen Google Drive', 'lainnya', (view) => {
   $('.sticky', body).insertAdjacentHTML('beforebegin', `<div class="card">
     <button type="button" class="btn alt block" data-check>${icon('arrow-clockwise', 'blue')} Cek status sekarang</button>
     <button type="button" class="btn alt block" data-tidy>${icon('folder-check', 'green')} Rapikan folder foto</button>
-    <p class="hint">Rapikan folder menyatukan foto yang terpencar di folder kembar (khusus Drive utama).</p><div data-tidy-result></div></div>`);
+    <p class="hint">Rapikan folder menyusun semua foto ke dalam folder PROYEK AKTIF dan PROYEK SAMPAH, menyatukan foto yang terpencar di folder kembar, dan membuat folder yang belum ada. Drive tambahan ikut dirapikan bila kode penghubungnya sudah versi terbaru.</p><div data-tidy-result></div></div>`);
   $('[data-check]', body).addEventListener('click', async () => { force = true; await reload(); toast('Status sudah diperbarui.'); });
   $('[data-tidy]', body).addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -87,7 +87,8 @@ App.route(/^\/drive$/, 'Manajemen Google Drive', 'lainnya', (view) => {
     out.innerHTML = '<div class="info-box">Merapikan folder… jangan tutup halaman ini.</div>';
     try {
       const r = await api('drive.rapikan');
-      out.innerHTML = `<div class="info-box">${r.dipindah} foto dipindah, ${r.dibuang} folder kosong dibuang.${r.sisa ? ' Masih ada sisa: ketuk sekali lagi.' : ' Selesai.'}</div>`;
+      out.innerHTML = `<div class="info-box">${r.folder} folder dan ${r.dipindah} foto dipindah ke tempatnya, ${r.dibuang} folder kosong dibuang.${r.drive_tambahan ? ` Drive tambahan: ${r.drive_tambahan} folder dipindah.` : ''}${r.sisa ? ' Masih ada sisa: ketuk sekali lagi.' : ' Selesai.'}</div>
+        ${r.drive_tambahan_gagal ? `<div class="info-box">${icon('exclamation-triangle-fill', 'orange')} ${r.drive_tambahan_gagal} Drive tambahan belum bisa dirapikan. Tempel kode penghubung versi terbaru di Drive itu, lalu rapikan lagi.</div>` : ''}`;
     } catch (err) { out.innerHTML = errorBox(err.message); }
     btn.disabled = false;
   });

@@ -55,7 +55,7 @@ const menuLink = (href, name, color, text) => `<a class="card" href="${href}"><s
 
 App.route(/^\/data$/, 'Data', 'data', (view) => {
   view.innerHTML = `<div class="menu">
-    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Per Judul')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${can('cetak.laporan') ? menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan') : ''}
+    <h2>Proyek</h2>${menuLink('#/laporan', 'journal-text', 'blue', 'Laporan Per Judul')}${menuLink('#/dokumen', 'file-earmark-check-fill', 'green', 'Kelengkapan Dokumen')}${menuLink('#/kelengkapan', 'clipboard-check-fill', 'teal', 'Kelengkapan Proyek')}${can('cetak.laporan') ? menuLink('#/cetak', 'printer-fill', 'purple', 'Cetak Laporan') : ''}${can('perencanaan.hapus') || can('laporan.hapus') ? menuLink('#/sampah', 'recycle', 'green', 'Pulihkan Data') : ''}
     <h2>Data Master</h2>${Object.entries(MASTERS).map(([k, m]) => menuLink(`#/master/${k}`, m.icon, m.color, m.title)).join('')}${isSA() ? menuLink('#/template', 'file-earmark-ruled-fill', 'blue', 'Template Laporan') : ''}</div>`;
 });
 

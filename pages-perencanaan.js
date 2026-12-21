@@ -6,10 +6,21 @@ const addDays = (iso, n) => {
   return d.toISOString().slice(0, 10);
 };
 
+// Dua kali konfirmasi bila proyek sudah punya laporan. Data tidak dibuang: masuk ke Data > Pulihkan Data.
 async function deleteProject(id, judul) {
-  if (!await confirmSheet(`Hapus perencanaan ${judul}?`, 'Tindakan ini tidak bisa dibatalkan.')) return false;
-  try { await api('perencanaan.delete', { id }); toast('Perencanaan dihapus.'); return true; }
-  catch (err) { toast(err.message); return false; }
+  if (!await confirmSheet(`Hapus perencanaan ${judul}?`, 'Tindakan ini tidak bisa dibatalkan.', 'Ya, Hapus')) return false;
+  try {
+    let r;
+    try { r = await api('perencanaan.delete', { id }); }
+    catch (err) {
+      if (err.code !== 'HAS_REPORTS') throw err;
+      const n = err.field || '';
+      if (!await confirmSheet(`Tetap hapus perencanaan ${judul} dengan isi laporan?`, `Perencanaan ${judul} memiliki ${n} laporan harian yang terisi.`, 'Ya, Hapus')) return false;
+      r = await api('perencanaan.delete', { id, paksa: true });
+    }
+    toast(r.peringatan ? 'Perencanaan dihapus, tetapi sebagian folder foto belum dipindah. Periksa di Lainnya > Drive.' : 'Perencanaan dihapus. Bisa dipulihkan di Data > Pulihkan Data.');
+    return true;
+  } catch (err) { toast(err.message); return false; }
 }
 
 App.route(/^\/perencanaan$/, 'Perencanaan', 'perencanaan', (view) => {

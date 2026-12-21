@@ -226,8 +226,8 @@ App.route(/^\/laporan\/(LAP-[\w-]+)$/, 'Detail Laporan', 'beranda', async (view,
   drawCurve($('[data-chart]', view), d.kurva);
   loadPhotos(view, d.foto);
   $('[data-del]', view)?.addEventListener('click', async () => {
-    if (!await confirmSheet(`Hapus laporan ${fmtDate(d.tanggal)}?`, `Data progres, cuaca, aktivitas, dan ${d.foto.length} foto akan terhapus. Data yang dihapus tidak bisa dikembalikan.`)) return;
-    try { await api('laporan.delete', { id }); drafts.remove(id); toast('Laporan dihapus.'); location.hash = '#/laporan'; }
+    if (!await confirmSheet(`Hapus laporan ${fmtDate(d.tanggal)}?`, `Laporan beserta ${d.foto.length} fotonya dipindah ke sampah. Bisa dipulihkan lagi di Data > Pulihkan Data.`)) return;
+    try { await api('laporan.delete', { id }); drafts.remove(id); toast('Laporan dipindah ke sampah.'); location.hash = '#/laporan'; }
     catch (err) { toast(err.message); }
   });
 });
@@ -272,8 +272,36 @@ App.route(/^\/laporan\/judul\/([\w-]+)$/, 'Laporan per Hari', 'beranda', (view, 
 async function hariPage(view, idProyek, lihat) {
   const state = { page: 0, pageSize: 25 };
   let rows = [];
-  view.innerHTML = `<div data-head></div><div data-list>${skeleton()}</div>`;
+  let pilih = null; // null = mode biasa; Set id laporan = mode pilih untuk dihapus
+  const bisaHapus = lihat && can('laporan.hapus');
+  view.innerHTML = `<div data-head></div><div data-bar></div><div data-list>${skeleton()}</div>`;
+  const bar = $('[data-bar]', view);
+  function paintBar() {
+    if (!bisaHapus) return;
+    bar.innerHTML = pilih
+      ? `<div class="info-box">Ketuk hari yang sudah diisi untuk memilih. <strong>${pilih.size}</strong> dipilih.
+          <div class="actions"><button type="button" class="btn alt" data-semua>Pilih semua di halaman ini</button>
+          <button type="button" class="btn alt danger" data-hapus ${pilih.size ? '' : 'disabled'}>${icon('trash3-fill', 'red')} Hapus terpilih</button>
+          <button type="button" class="btn alt" data-batal>Batal</button></div></div>`
+      : `<div class="actions"><button type="button" class="btn alt" data-pilih>${icon('check2-square', 'blue')} Pilih untuk dihapus</button></div>`;
+  }
+  paintBar();
   const list = $('[data-list]', view);
+
+  let last = null;
+  function draw() {
+    const data = last;
+    const draftDates = new Set(drafts.newOnes().filter((d) => d.id_perencanaan === idProyek).map((d) => d.tanggal));
+    list.innerHTML = rows.map((d, n) => {
+      const status = d.id ? `${icon('check-circle-fill', 'green')} Sudah diisi · ${fmtNum(d.aktual)}%`
+        : d.terkunci ? `${icon('lock-fill', 'gray')} ${esc(d.terkunci)}`
+        : draftDates.has(d.tanggal) ? `${icon('pencil-square', 'orange')} Draft belum disimpan` : `${icon('circle', 'gray')} Belum diisi`;
+      const dipilih = pilih && d.id && pilih.has(d.id);
+      return `<button type="button" class="card day-card ${d.id ? 'filled' : ''} ${dipilih ? 'dipilih' : ''}" data-n="${n}" ${d.terkunci || (pilih && !d.id) ? 'disabled' : ''} ${pilih && d.id ? `role="checkbox" aria-checked="${!!dipilih}"` : ''}>
+        <span class="row"><strong>${pilih && d.id ? icon(dipilih ? 'check-square-fill' : 'square', dipilih ? 'blue' : 'gray') + ' ' : ''}Hari ke-${d.hari_ke}</strong>${d.hari_ini ? '<span class="badge info">Hari ini</span>' : d.hari_ke > data.proyek.total_durasi ? '<span class="badge warn">Lewat jadwal</span>' : ''}</span>
+        <span>${fmtDate(d.tanggal)}</span><span class="muted">${status}</span></button>`;
+    }).join('') + pager(data);
+  }
 
   async function load() {
     list.innerHTML = skeleton();
@@ -286,15 +314,8 @@ async function hariPage(view, idProyek, lihat) {
         <div class="muted">${esc(data.proyek.nama_instansi)} · ${data.proyek.terisi} hari sudah diisi</div>
         <div class="muted">Rencana ${data.proyek.total_durasi} hari. Hari ke-N dihitung dari tanggal mulai kerja sampai hari ini, jadi bisa lebih dari rencana bila proyek terlambat.</div>
         <div class="legend"><span><i class="swatch filled"></i> Sudah diisi</span><span><i class="swatch"></i> Belum diisi</span></div></div>`;
-      const draftDates = new Set(drafts.newOnes().filter((d) => d.id_perencanaan === idProyek).map((d) => d.tanggal));
-      list.innerHTML = rows.map((d, n) => {
-        const status = d.id ? `${icon('check-circle-fill', 'green')} Sudah diisi · ${fmtNum(d.aktual)}%`
-          : d.terkunci ? `${icon('lock-fill', 'gray')} ${esc(d.terkunci)}`
-          : draftDates.has(d.tanggal) ? `${icon('pencil-square', 'orange')} Draft belum disimpan` : `${icon('circle', 'gray')} Belum diisi`;
-        return `<button type="button" class="card day-card ${d.id ? 'filled' : ''}" data-n="${n}" ${d.terkunci ? 'disabled' : ''}>
-          <span class="row"><strong>Hari ke-${d.hari_ke}</strong>${d.hari_ini ? '<span class="badge info">Hari ini</span>' : d.hari_ke > data.proyek.total_durasi ? '<span class="badge warn">Lewat jadwal</span>' : ''}</span>
-          <span>${fmtDate(d.tanggal)}</span><span class="muted">${status}</span></button>`;
-      }).join('') + pager(data);
+      last = data;
+      draw();
     } catch (err) {
       list.innerHTML = errorBox(err.message) + '<button type="button" class="btn alt" data-retry>Coba lagi</button>';
     }
@@ -303,6 +324,23 @@ async function hariPage(view, idProyek, lihat) {
   list.addEventListener('change', (e) => {
     if (e.target.matches('[data-size]')) { state.pageSize = e.target.value === 'all' ? 'all' : Number(e.target.value); state.page = 0; load(); }
   });
+  bar.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.matches('[data-pilih]')) { pilih = new Set(); paintBar(); draw(); }
+    else if (b.matches('[data-batal]')) { pilih = null; paintBar(); draw(); }
+    else if (b.matches('[data-semua]')) { rows.forEach((d) => { if (d.id) pilih.add(d.id); }); paintBar(); draw(); }
+    else if (b.matches('[data-hapus]')) {
+      const n = pilih.size;
+      if (!await confirmSheet(`Hapus ${n} laporan harian?`, `Laporan dan fotonya dipindah ke sampah, perencanaan tetap ada. Bisa dipulihkan di Data > Pulihkan Data.`)) return;
+      b.disabled = true;
+      try {
+        const r = await api('laporan.delete', { ids: [...pilih] });
+        toast(r.peringatan ? `${r.dihapus} laporan dipindah ke sampah. Sebagian folder foto belum dipindah.` : `${r.dihapus} laporan dipindah ke sampah.`);
+        pilih = null; paintBar(); load();
+      } catch (err) { toast(err.message); b.disabled = false; }
+    }
+  });
   list.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -310,6 +348,7 @@ async function hariPage(view, idProyek, lihat) {
     if (b.matches('[data-next]')) { state.page++; load(); return; }
     if (b.matches('[data-retry]')) { load(); return; }
     const d = rows[b.dataset.n];
+    if (pilih) { if (d.id) { pilih.has(d.id) ? pilih.delete(d.id) : pilih.add(d.id); paintBar(); draw(); } return; }
     // Dari daftar judul: laporan yang sudah ada dibuka untuk dibaca; dari "Buat Laporan": dibuka untuk diubah.
     location.hash = d.id ? (lihat || !can('laporan.isi') ? `#/laporan/${d.id}` : `#/laporan/${d.id}/ubah`) : `#/laporan/proyek/${idProyek}/${d.tanggal}`;
   });

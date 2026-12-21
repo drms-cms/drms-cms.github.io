@@ -62,3 +62,14 @@ Apps Script — ganti: `Code.gs`, `Db.gs`, `Dashboard.gs`, `Foto.gs`, `Kelengkap
 GitHub Pages — ganti: `index.html` (?v=9), `app.css`, `core.js`, `template-engine.js`, `pages-beranda.js`, `pages-cetak.js`, `pages-dokumen.js`, `pages-kelengkapan.js`, `pages-laporan.js`, `pages-template.js`, `pages-umum.js`.
 
 Penyetelan kecepatan: `READ_TTL` di `core.js` (cache baca, 0 = mati), `DASH_TTL` di `Dashboard.gs`, `MAX_FOTO_PER_LAPORAN` di `Foto.gs` dan `MAX_FOTO` di `pages-laporan.js` (harus sama), `FOTO_PADAT` di `template-engine.js`.
+
+## Revisi 11 — Hapus aman & Pulihkan Data
+
+- **Hapus perencanaan** (walau sudah ada laporan) lewat 2 konfirmasi. Data tidak dibuang: dipindah ke sheet `sampah_*` (perencanaan, item, dokumen, kelengkapan, laporan, progres, foto). Sheet dibuat otomatis.
+- **Hapus laporan harian** per hari atau banyak sekaligus (mode pilih di Laporan > Per Judul); perencanaan tetap aktif.
+- **Data > Pulihkan Data** (di bawah Cetak Laporan): tab *Proyek dihapus* (Detail, pulihkan semua / terpilih) dan tab *Laporan harian dihapus* (pulihkan 1-1 atau terpilih). Jika hari tujuan sudah terisi, muncul konfirmasi **ganti**; laporan yang tergantikan masuk sampah.
+- **Drive**: `Foto Laporan Harian / PROYEK AKTIF` dan `PROYEK SAMPAH`. Foto dipindah (bukan dihapus). Hari yang dihapus ada di `PROYEK SAMPAH / {folder proyek}`.
+- **Lainnya > Drive > Rapikan** menata ulang folder lama ke struktur baru.
+- Drive tambahan: tempel ulang kode `penghubung-drive.txt` terbaru.
+- Izin: `perencanaan.hapus` (proyek) dan `laporan.hapus` (laporan). MP default tidak punya `perencanaan.hapus`.
+- Route baru: `sampah.proyek`, `sampah.proyek.get`, `sampah.proyek.pulih`, `sampah.laporan`, `sampah.laporan.pulih`.

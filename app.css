@@ -421,3 +421,15 @@ body.fe-open { overflow: hidden; }
 @media print {
   .appbar, .nav, .sticky, #pwa-install-card, .akun-menu { display: none !important; }
 }
+
+/* Pulihkan Data */
+.tabs { display: flex; gap: 6px; margin: 8px 0; }
+.tabs button { flex: 1; min-height: 44px; border: 1px solid var(--garis); border-radius: 10px; background: var(--card); color: var(--teks); font: inherit; font-weight: 600; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: #2563EB; border-color: #2563EB; color: #fff; }
+.sampah-list { display: grid; gap: 6px; margin: 8px 0; }
+.sampah-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid var(--garis); border-radius: 10px; }
+.sampah-row label, .sampah-all { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.sampah-row input[type=checkbox], .sampah-all input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.sampah-row .btn { min-height: 44px; }
+.day-card.dipilih { outline: 3px solid #2563EB; }
+.sampah-row .block { display: block; }
