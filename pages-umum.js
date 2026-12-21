@@ -263,10 +263,11 @@ App.route(/^\/pengaturan$/, 'Pengaturan', 'lainnya', async (view) => {
 App.route(/^\/lainnya$/, 'Lainnya', 'lainnya', (view) => {
   view.innerHTML = `<div class="menu">
     ${menuLink('#/profil', 'building-fill', 'blue', 'Profil Perusahaan')}
+    ${menuLink('#/tentang', 'book-fill', 'green', 'Tentang Aplikasi')}
     ${isSA() ? menuLink('#/pengaturan', 'gear-fill', 'purple', 'Pengaturan Aplikasi') + menuLink('#/pengaturan/foto', 'crop', 'orange', 'Pengaturan Edit Foto') + menuLink('#/drive', 'google', 'green', 'Manajemen Google Drive') + menuLink('#/user', 'person-fill-gear', 'teal', 'Manajemen User') + menuLink('#/rbac', 'shield-lock-fill', 'orange', 'Hak Akses (RBAC)') + menuLink('#/audit', 'clock-history', 'red', 'Audit Log') : ''}</div>`;
 });
 
-const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil', drive: 'Google Drive', kelengkapan: 'Kelengkapan proyek', template: 'Template laporan' };
+const ENTITAS = { perencanaan: 'Perencanaan', laporan: 'Laporan harian', nomor_dokumen: 'Kelengkapan dokumen', user: 'User', satuan: 'Satuan', alat_kerja: 'Alat kerja', jenis_personel: 'Jenis personel', profil: 'Profil', drive: 'Google Drive', kelengkapan: 'Kelengkapan proyek', template: 'Template laporan', sampah: 'Sampah' };
 const AKSI = { create: `${icon('plus-circle-fill', 'green')} Tambah`, update: `${icon('pencil-fill', 'blue')} Ubah`, delete: `${icon('trash-fill', 'red')} Hapus` };
 
 App.route(/^\/audit$/, 'Audit Log', 'lainnya', async (view) => {

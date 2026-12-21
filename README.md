@@ -73,3 +73,12 @@ Penyetelan kecepatan: `READ_TTL` di `core.js` (cache baca, 0 = mati), `DASH_TTL`
 - Drive tambahan: tempel ulang kode `penghubung-drive.txt` terbaru.
 - Izin: `perencanaan.hapus` (proyek) dan `laporan.hapus` (laporan). MP default tidak punya `perencanaan.hapus`.
 - Route baru: `sampah.proyek`, `sampah.proyek.get`, `sampah.proyek.pulih`, `sampah.laporan`, `sampah.laporan.pulih`.
+
+## Revisi 12 — Hapus permanen, pengaturan sampah, Tentang Aplikasi
+
+- **Pulihkan Data** punya ikon pengaturan (kanan atas, Superadmin): kosongkan otomatis hidup/mati + jumlah hari (1-365, default mati, 30 hari), dan tombol *Kosongkan sampah* (2 konfirmasi).
+- **Hapus permanen** (Superadmin): per proyek, per laporan terpilih, atau semua. Foto masuk Sampah Google Drive (bisa diambil 30 hari). Rute: `sampah.hapus`, `sampah.pengaturan.get/save`.
+- Otomatis: `sampahAutoCek_()` dipanggil dari `app.init`, maksimal sekali sehari (Script Properties `SAMPAH_AUTO_TGL`), tanpa trigger. Kunci di sheet `profil`: `sampah_auto`, `sampah_hari`.
+- Kartu sampah menampilkan sisa hari bila otomatis aktif.
+- **Lainnya > Tentang Aplikasi**: Panduan Pekerja (semua pengguna) dan Panduan Developer (Superadmin), file `pages-panduan.js`. Ubah teksnya di file itu bila fitur berubah.
+- Cache `?v=15`, service worker `drms-v3`.

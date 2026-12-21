@@ -433,3 +433,36 @@ body.fe-open { overflow: hidden; }
 .sampah-row .btn { min-height: 44px; }
 .day-card.dipilih { outline: 3px solid #2563EB; }
 .sampah-row .block { display: block; }
+
+/* Pengaturan sampah & hapus permanen */
+.sampah-head { display: flex; gap: 8px; align-items: flex-start; }
+.sampah-head .info-box { flex: 1; margin: 0; }
+.sampah-head .icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.sampah-sisa { margin-top: 4px; font-size: .9rem; font-weight: 600; color: #92400E; }
+.sampah-sisa.dekat { color: #B91C1C; }
+.sampah-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.sampah-chips .chip { flex-direction: row; align-items: center; justify-content: center; min-width: 72px; }
+.danger-zone { border-color: #FCA5A5; }
+.err { color: #B91C1C; font-weight: 600; font-size: .9rem; margin-top: 4px; }
+.err:empty { display: none; }
+[data-theme="dark"] .sampah-sisa { color: #FCD34D; }
+[data-theme="dark"] .sampah-sisa.dekat, [data-theme="dark"] .err { color: #FCA5A5; }
+
+/* Panduan */
+.panduan { background: var(--card); border: 1px solid var(--garis); border-radius: 12px; margin: 10px 0; }
+.panduan summary { display: flex; gap: 10px; align-items: center; min-height: 52px; padding: 10px 14px; font-weight: 700; cursor: pointer; list-style: none; }
+.panduan summary::-webkit-details-marker { display: none; }
+.panduan summary::after { content: '\F282'; font-family: 'bootstrap-icons'; margin-left: auto; transition: transform .15s; }
+.panduan[open] summary::after { transform: rotate(180deg); }
+.panduan-isi { padding: 0 14px 14px; line-height: 1.55; }
+.panduan-isi p { margin: 8px 0; }
+.langkah { padding-left: 22px; margin: 8px 0; }
+.langkah li { margin-bottom: 8px; padding-left: 4px; }
+.panduan-isi code { background: rgba(100,116,139,.15); padding: 1px 5px; border-radius: 4px; font-size: .85em; word-break: break-word; }
+.kode { background: #0F172A; color: #E2E8F0; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .8rem; line-height: 1.45; }
+.kode code { background: none; padding: 0; color: inherit; word-break: normal; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 8px 0; border: 1px solid var(--garis); border-radius: 10px; }
+.tabel-panduan { border-collapse: collapse; width: 100%; font-size: .88rem; }
+.tabel-panduan th, .tabel-panduan td { overflow-wrap: anywhere; text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--garis); min-width: 110px; }
+.tabel-panduan th { background: rgba(100,116,139,.12); }
+.tabel-panduan tr:last-child td { border-bottom: 0; }
